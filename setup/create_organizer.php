@@ -77,6 +77,9 @@ function validate_password(string $password, string $confirm): void
     if (mb_strlen($password) < MIN_PASSWORD_LENGTH) {
         fail('the password must contain at least ' . MIN_PASSWORD_LENGTH . ' characters.');
     }
+    if (str_contains($password, "\0") || strlen($password) > 72) {
+        fail('the password must not exceed 72 bytes (bcrypt limit) or contain NUL characters.');
+    }
     if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/\d/', $password)) {
         fail('the password must contain at least one letter and one digit.');
     }

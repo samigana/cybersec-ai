@@ -46,8 +46,10 @@ function organizer_login(string $email, string $password): bool
 
     // Always run password_verify, so response time does not reveal whether
     // the e-mail exists.
-    $hash = $row !== false ? $row['password_hash'] : password_hash(random_bytes(16), PASSWORD_DEFAULT);
-    $valid = password_verify($password, $hash) && $row !== false;
+    // (bin2hex: raw random bytes may contain a NUL byte, which bcrypt rejects.)
+    $hash = $row !== false ? $row['password_hash'] : password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+    // bcrypt cannot handle NUL bytes: such a password can never be valid.
+    $valid = !str_contains($password, "\0") && password_verify($password, $hash) && $row !== false;
 
     if (!$valid) {
         $failures = (int) ($_SESSION['_login_failures'] ?? 0) + 1;

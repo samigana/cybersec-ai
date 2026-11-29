@@ -42,8 +42,7 @@ function start_secure_session(): void
     ini_set('session.use_only_cookies', '1');
     ini_set('session.use_trans_sid', '0');
     ini_set('session.cookie_httponly', '1');
-    ini_set('session.sid_length', '48');
-    ini_set('session.sid_bits_per_character', '6');
+    // Session IDs: PHP's default generator (128 bits of randomness) is used.
 
     session_name('CYBERSEC2027SESSID');
     session_set_cookie_params([
