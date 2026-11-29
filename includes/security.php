@@ -22,7 +22,7 @@ function send_security_headers(): void
     // OpenStreetMap embed iframe.
     header(
         "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; "
-        . "img-src 'self' data:; frame-src https://www.openstreetmap.org; object-src 'none'; "
+        . "img-src 'self' data: blob:; frame-src https://www.openstreetmap.org; object-src 'none'; "
         . "base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
     );
 }
