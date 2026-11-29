@@ -1,8 +1,7 @@
 <?php
 /**
  * Contact page (§3.7): contact form + official social media links.
- * Server-side processing (validation, storage in messages_contact) is
- * added in Phase 3.
+ * Messages are validated in PHP and saved in messages_contact (bonus §3.11).
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
@@ -11,6 +10,44 @@ $conf    = conference_info();
 $errors  = [];      // field => message (filled by server-side validation)
 $old     = [];      // previously submitted values
 $success = false;
+
+if (is_post()) {
+    if (post_body_too_large()) {
+        $errors['_form'] = 'The submitted data is too large.';
+    } elseif (!csrf_is_valid()) {
+        $errors['_form'] = 'Your form session has expired. Please submit the form again.';
+    } else {
+        $old = [
+            'nom'     => clean_text(post_string('nom')),
+            'email'   => clean_text(post_string('email')),
+            'sujet'   => clean_text(post_string('sujet')),
+            'message' => clean_text(post_string('message'), true),
+        ];
+        if ($e = validate_person_name($old['nom'], 'Name', 150)) {
+            $errors['nom'] = $e;
+        }
+        if ($e = validate_email($old['email'], 'E-mail address')) {
+            $errors['email'] = $e;
+        }
+        if ($e = length_error($old['sujet'], 'Subject', 3, 200)) {
+            $errors['sujet'] = $e;
+        }
+        if ($e = length_error($old['message'], 'Message', 10, 5000)) {
+            $errors['message'] = $e;
+        }
+
+        if (!$errors) {
+            db()->prepare('INSERT INTO messages_contact (nom, email, sujet, message) VALUES (?, ?, ?, ?)')
+                ->execute([$old['nom'], $old['email'], $old['sujet'], $old['message']]);
+            $_SESSION['contact_sent'] = true;
+            csrf_rotate();
+            redirect('contact.php?sent=1');
+        }
+    }
+} elseif (isset($_GET['sent']) && !empty($_SESSION['contact_sent'])) {
+    unset($_SESSION['contact_sent']);
+    $success = true;
+}
 
 $val = static fn (string $k): string => (string) ($old[$k] ?? '');
 $err = static fn (string $k): string => (string) ($errors[$k] ?? '');

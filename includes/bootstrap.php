@@ -51,6 +51,10 @@ require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/data.php';
 require_once __DIR__ . '/capacity.php';
+require_once __DIR__ . '/validation.php';
+require_once __DIR__ . '/upload.php';
+require_once __DIR__ . '/registration.php';
+require_once __DIR__ . '/auth.php';
 
 if (PHP_SAPI !== 'cli') {
     send_security_headers();

@@ -1,19 +1,21 @@
 <?php
 /**
- * Registration form (§3.8).
- * Server-side processing (validation, certificate upload, capacity and
- * waiting list) is added in Phases 3 and 5.
+ * Registration form (§3.8) and its secure server-side processing (§3.9).
+ *
+ * Every field is validated again in PHP. The enrollment certificate is
+ * checked by its real content type and size, stored under a random name
+ * in uploads/certificats/ (not web-accessible), and only its path is saved.
+ * The status (pending / waiting list) is decided under the capacity lock.
  */
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
-$conf     = conference_info();
-$days     = get_sessions_by_day();
-$capacity = capacity_status();
+$conf = conference_info();
+$days = get_sessions_by_day();
 
 $errors = [];     // field => message (server-side validation)
 $old    = [];     // previously submitted values
-$result = null;   // set after a successful registration
+$result = null;   // registration shown in the confirmation
 
 $categories = [
     'etudiant'     => 'Student',
@@ -22,6 +24,124 @@ $categories = [
 ];
 $maxCertBytes = (int) config('uploads.max_certificate_bytes', 5 * 1024 * 1024);
 $allowedExt   = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+
+$allSessionIds = [];
+foreach ($days as $sessions) {
+    foreach ($sessions as $s) {
+        $allSessionIds[(int) $s['id']] = true;
+    }
+}
+
+if (is_post()) {
+    if (post_body_too_large()) {
+        $errors['_form'] = 'The submitted data is too large. The certificate must not exceed '
+            . round($maxCertBytes / 1048576, 1) . ' MB.';
+    } elseif (!csrf_is_valid()) {
+        $errors['_form'] = 'Your form session has expired. Please submit the form again.';
+    } else {
+        // ---- Read and sanitize --------------------------------------------
+        $old = [
+            'nom'          => clean_text(post_string('nom')),
+            'prenom'       => clean_text(post_string('prenom')),
+            'email'        => clean_text(post_string('email')),
+            'telephone'    => clean_text(post_string('telephone')),
+            'organisation' => clean_text(post_string('organisation')),
+            'categorie'    => post_string('categorie'),
+            'conditions'   => post_string('conditions'),
+            'sessions'     => [],
+        ];
+        $sessionIds = post_id_list('sessions');
+
+        // ---- Validate ------------------------------------------------------
+        if ($e = validate_person_name($old['nom'], 'Last name')) {
+            $errors['nom'] = $e;
+        }
+        if ($e = validate_person_name($old['prenom'], 'First name')) {
+            $errors['prenom'] = $e;
+        }
+        if ($e = validate_email($old['email'])) {
+            $errors['email'] = $e;
+        }
+        if ($e = validate_phone($old['telephone'])) {
+            $errors['telephone'] = $e;
+        }
+        if ($e = length_error($old['organisation'], 'Organization / institution', 2, 200)) {
+            $errors['organisation'] = $e;
+        }
+        if (!array_key_exists($old['categorie'], $categories)) {
+            $errors['categorie'] = 'Please select a valid participant category.';
+            $old['categorie'] = '';
+        }
+
+        if ($sessionIds === null) {
+            $errors['sessions'] = 'Invalid session selection.';
+        } else {
+            $sessionIds = array_values(array_filter($sessionIds, static fn (int $id) => isset($allSessionIds[$id])));
+            $old['sessions'] = $sessionIds;
+            if ($allSessionIds && !$sessionIds) {
+                $errors['sessions'] = 'Select at least one session.';
+            }
+        }
+
+        if ($old['conditions'] !== '1') {
+            $errors['conditions'] = 'You must accept the terms of use to register.';
+        }
+
+        // Certificate: required for students only; ignored for other categories.
+        $certificate = null;
+        if ($old['categorie'] === 'etudiant') {
+            if (!upload_was_sent('certificat')) {
+                $errors['certificat'] = 'Students must upload an enrollment certificate.';
+            } else {
+                try {
+                    $certificate = upload_inspect('certificat', UPLOAD_TYPES_CERTIFICATE, $maxCertBytes);
+                } catch (UploadException $ex) {
+                    $errors['certificat'] = $ex->getMessage();
+                }
+            }
+            if ($errors && !isset($errors['certificat'])) {
+                $errors['certificat'] = 'For security reasons, please select your certificate again.';
+            }
+        }
+
+        // ---- Save ----------------------------------------------------------
+        if (!$errors) {
+            $certificatePath = $certificate !== null ? upload_store($certificate, 'uploads/certificats') : null;
+            try {
+                $saved = create_registration([
+                    'nom'             => $old['nom'],
+                    'prenom'          => $old['prenom'],
+                    'email'           => $old['email'],
+                    'telephone'       => $old['telephone'],
+                    'organisation'    => $old['organisation'],
+                    'categorie'       => $old['categorie'],
+                    'certificat_path' => $certificatePath,
+                    'sessions'        => $old['sessions'],
+                ]);
+                $_SESSION['registration_done'] = $saved['id'];
+                csrf_rotate();
+                redirect('inscription.php?registered=1');
+            } catch (DuplicateRegistrationException $ex) {
+                upload_delete($certificatePath);
+                $errors['email'] = 'A registration already exists for this e-mail address.';
+            } catch (InvalidSessionsException $ex) {
+                upload_delete($certificatePath);
+                $errors['sessions'] = 'One of the selected sessions is no longer available. Please review your selection.';
+            } catch (Throwable $ex) {
+                upload_delete($certificatePath);
+                throw $ex;
+            }
+        }
+    }
+} elseif (isset($_GET['registered']) && !empty($_SESSION['registration_done'])) {
+    // Visual confirmation (POST/Redirect/GET): only for the visitor's own registration.
+    $result = get_registration((int) $_SESSION['registration_done']);
+    if ($result !== null) {
+        $result['position'] = $result['statut'] === 'liste_attente' ? waitlist_position((int) $result['id']) : null;
+    }
+}
+
+$capacity = capacity_status();
 
 $val = static fn (string $k): string => (string) ($old[$k] ?? '');
 $err = static fn (string $k): string => (string) ($errors[$k] ?? '');
@@ -47,8 +167,41 @@ require __DIR__ . '/includes/header.php';
 <section class="section">
     <div class="container register-grid">
         <div class="form-card">
-            <?php if ($result !== null): ?>
-                <?php /* Visual confirmation — completed in Phase 3. */ ?>
+            <?php if ($result !== null): $waiting = $result['statut'] === 'liste_attente'; ?>
+                <div class="confirmation<?= $waiting ? ' is-waiting' : '' ?>" role="status" tabindex="-1" id="confirmation">
+                    <span class="confirmation-icon" aria-hidden="true"></span>
+                    <h2><?= $waiting ? 'You are on the waiting list' : 'Registration received' ?></h2>
+                    <p class="lead">
+                        Thank you, <?= e($result['prenom']) ?>.
+                        <?php if ($waiting): ?>
+                            The conference is currently full. Your registration has been placed on the waiting list
+                            <?php if ($result['position'] !== null): ?>in position <strong>#<?= (int) $result['position'] ?></strong><?php endif; ?>.
+                            You will automatically get a place if one becomes available.
+                        <?php else: ?>
+                            Your registration has been recorded and is now <strong>pending</strong> review by the organizers.
+                        <?php endif; ?>
+                    </p>
+                    <dl class="summary-list">
+                        <div><dt>Reference</dt><dd>#<?= (int) $result['id'] ?></dd></div>
+                        <div><dt>Name</dt><dd><?= e(person_name($result['prenom'], $result['nom'])) ?></dd></div>
+                        <div><dt>E-mail</dt><dd><?= e($result['email']) ?></dd></div>
+                        <div><dt>Category</dt><dd><?= e(category_label($result['categorie'])) ?></dd></div>
+                        <div><dt>Status</dt><dd><span class="badge badge-<?= e($result['statut']) ?>"><?= e(status_label($result['statut'])) ?></span></dd></div>
+                        <?php if ($result['sessions']): ?>
+                            <div><dt>Sessions</dt><dd>
+                                <ul class="summary-sessions">
+                                    <?php foreach ($result['sessions'] as $s): ?>
+                                        <li><?= e(format_date($s['date_session'], 'D j M')) ?> · <?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?> — <?= e($s['titre']) ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </dd></div>
+                        <?php endif; ?>
+                    </dl>
+                    <div class="confirmation-actions">
+                        <a class="btn btn-outline btn-sm" href="<?= e(url('programme.php')) ?>">View the program</a>
+                        <a class="btn btn-outline btn-sm" href="<?= e(url('inscription.php')) ?>">Register another participant</a>
+                    </div>
+                </div>
             <?php else: ?>
 
             <?php if ($errors): ?>

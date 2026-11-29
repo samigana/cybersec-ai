@@ -10,6 +10,12 @@
     'use strict';
 
     $(function () {
+        var $confirmation = $('#confirmation');
+        if ($confirmation.length) {
+            // Move focus for screen readers without jumping the page.
+            $confirmation[0].focus({ preventScroll: true });
+        }
+
         var $form = $('#registration-form');
         if (!$form.length) {
             return;

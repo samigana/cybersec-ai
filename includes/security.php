@@ -79,6 +79,12 @@ function csrf_is_valid(): bool
         && hash_equals($_SESSION['_csrf_token'], $sent);
 }
 
+/** Issue a new CSRF token (e.g. after a successful sensitive action). */
+function csrf_rotate(): void
+{
+    unset($_SESSION['_csrf_token']);
+}
+
 /** Abort the request when the CSRF token is missing or wrong. */
 function csrf_verify(): void
 {
