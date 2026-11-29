@@ -22,7 +22,8 @@ $latest = db()->query(
 $counts = db()->query(
     'SELECT (SELECT COUNT(*) FROM programme) AS sessions,
             (SELECT COUNT(*) FROM intervenants) AS speakers,
-            (SELECT COUNT(*) FROM organisateurs WHERE afficher_sur_site = 1) AS team'
+            (SELECT COUNT(*) FROM organisateurs WHERE afficher_sur_site = 1) AS team,
+            (SELECT COUNT(*) FROM messages_contact) AS messages'
 )->fetch();
 
 $percent = $capacity['capacity'] > 0 ? min(100, (int) round($capacity['taken'] * 100 / $capacity['capacity'])) : 0;
@@ -101,6 +102,7 @@ require APP_ROOT . '/includes/admin_header.php';
             <div><dt>Capacity</dt><dd><?= (int) $conf['capacite_max'] ?> places</dd></div>
             <div><dt>Program</dt><dd><a href="<?= e(url('admin/programme.php')) ?>"><?= (int) $counts['sessions'] ?> sessions</a></dd></div>
             <div><dt>Speakers</dt><dd><a href="<?= e(url('admin/intervenants.php')) ?>"><?= (int) $counts['speakers'] ?> speakers</a></dd></div>
+            <div><dt>Contact messages</dt><dd><a href="<?= e(url('admin/messages.php')) ?>"><?= (int) $counts['messages'] ?> received</a></dd></div>
             <div><dt>Team</dt><dd><a href="<?= e(url('admin/equipe.php')) ?>"><?= (int) $counts['team'] ?> member<?= (int) $counts['team'] === 1 ? '' : 's' ?> shown</a></dd></div>
         </dl>
     </section>

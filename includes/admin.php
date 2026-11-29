@@ -149,6 +149,79 @@ function parse_time(string $value): ?string
     return substr($value, 0, 5) . ':00';
 }
 
+/* ------------------------------------------------- Registration filters */
+
+const REGISTRATION_STATUSES = [
+    'en_attente'    => 'Pending',
+    'confirmee'     => 'Confirmed',
+    'refusee'       => 'Rejected',
+    'liste_attente' => 'Waiting list',
+    'desistee'      => 'Withdrawn',
+];
+const REGISTRATION_CATEGORIES = [
+    'etudiant'      => 'Student',
+    'professionnel' => 'Professional',
+    'academique'    => 'Academic',
+];
+
+/**
+ * Search / filter criteria for the registrations list and the CSV export,
+ * read from GET and turned into a parameterized WHERE clause (alias "i").
+ * Unknown values are ignored.
+ *
+ * @return array{q:string, statut:string, categorie:string, session:?int,
+ *               where:string[], params:array, sql:string}
+ */
+function registration_filters(): array
+{
+    $q = mb_substr(clean_text(is_string($_GET['q'] ?? null) ? $_GET['q'] : ''), 0, 100);
+    $statut = is_string($_GET['statut'] ?? null) && isset(REGISTRATION_STATUSES[$_GET['statut']]) ? $_GET['statut'] : '';
+    $categorie = is_string($_GET['categorie'] ?? null) && isset(REGISTRATION_CATEGORIES[$_GET['categorie']]) ? $_GET['categorie'] : '';
+    $sessionId = input_id('session');
+
+    $where = [];
+    $params = [];
+    if ($q !== '') {
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $clause = "i.nom LIKE ? OR i.prenom LIKE ? OR i.email LIKE ? OR i.organisation LIKE ? OR i.telephone LIKE ?
+                   OR CONCAT(i.prenom, ' ', i.nom) LIKE ? OR CONCAT(i.nom, ' ', i.prenom) LIKE ?";
+        array_push($params, $like, $like, $like, $like, $like, $like, $like);
+        if (ctype_digit(ltrim($q, '#'))) { // search by reference number
+            $clause .= ' OR i.id = ?';
+            $params[] = (int) ltrim($q, '#');
+        }
+        $where[] = "($clause)";
+    }
+    if ($statut !== '') {
+        $where[] = 'i.statut = ?';
+        $params[] = $statut;
+    }
+    if ($categorie !== '') {
+        $where[] = 'i.categorie = ?';
+        $params[] = $categorie;
+    }
+    if ($sessionId !== null) {
+        $where[] = 'EXISTS (SELECT 1 FROM inscription_sessions l WHERE l.inscription_id = i.id AND l.session_id = ?)';
+        $params[] = $sessionId;
+    }
+
+    return [
+        'q' => $q, 'statut' => $statut, 'categorie' => $categorie, 'session' => $sessionId,
+        'where' => $where, 'params' => $params, 'sql' => $where ? 'WHERE ' . implode(' AND ', $where) : '',
+    ];
+}
+
+/** Waiting-list positions keyed by registration ID (arrival order). */
+function waitlist_positions(): array
+{
+    $positions = [];
+    $n = 0;
+    foreach (db()->query("SELECT id FROM inscriptions WHERE statut = 'liste_attente' ORDER BY date_inscription, id")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        $positions[(int) $id] = ++$n;
+    }
+    return $positions;
+}
+
 /* ------------------------------------------------------------ Statistics */
 
 /** Registration counts by status, calculated from the database. */
@@ -207,7 +280,7 @@ function change_registration_status(int $id, string $newStatus): array
 
         // A place was freed: let the waiting list use it (bonus feature).
         $promoted = [];
-        if ($tookPlace && !$takesPlace && function_exists('promote_waitlist')) {
+        if ($tookPlace && !$takesPlace) {
             $promoted = promote_waitlist($pdo);
         }
         return ['old' => $old, 'new' => $newStatus, 'promoted' => $promoted];
@@ -227,7 +300,7 @@ function delete_registration(int $id): array
         $pdo->prepare('DELETE FROM inscriptions WHERE id = ?')->execute([$id]);
 
         $promoted = [];
-        if (in_array($row['statut'], STATUSES_TAKING_PLACE, true) && function_exists('promote_waitlist')) {
+        if (in_array($row['statut'], STATUSES_TAKING_PLACE, true)) {
             $promoted = promote_waitlist($pdo);
         }
         return ['certificat_path' => $row['certificat_path'], 'promoted' => $promoted];

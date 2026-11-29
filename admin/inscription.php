@@ -179,6 +179,11 @@ $statusActions = [
     'en_attente' => ['Set as pending', 'btn-outline'],
     'confirmee'  => ['Confirm', 'btn-success'],
     'refusee'    => ['Reject', 'btn-outline-danger'],
+    'desistee'   => ['Mark as withdrawn', 'btn-outline'],
+];
+$confirmMessages = [
+    'refusee'  => 'Reject this registration?',
+    'desistee' => 'Mark this participant as withdrawn? Their place will be given automatically to the next person on the waiting list.',
 ];
 ?>
 <p class="back-link"><a href="<?= e(url('admin/inscriptions.php')) ?>">← All registrations</a></p>
@@ -274,13 +279,26 @@ $statusActions = [
         <section class="panel">
             <h2>Status</h2>
             <p>Current status: <span class="badge badge-<?= e($reg['statut']) ?>"><?= e(status_label($reg['statut'])) ?><?= $position !== null ? ' #' . $position : '' ?></span></p>
+            <?php if ($position !== null): ?>
+                <div class="alert alert-info"><p>Position <strong>#<?= $position ?></strong> on the waiting list. This registration will be promoted to pending automatically when a place becomes available.</p></div>
+            <?php endif; ?>
             <p class="field-hint">Remaining places: <strong><?= $capacity['remaining'] ?></strong> / <?= $capacity['capacity'] ?>.
-                <?php if (!in_array($reg['statut'], STATUSES_TAKING_PLACE, true)): ?>Setting this registration to pending or confirmed requires a free place.<?php endif; ?></p>
+                Withdrawn, rejected or deleted registrations free their place for the waiting list.
+                <?php if (!in_array($reg['statut'], STATUSES_TAKING_PLACE, true)): ?>
+                    <?= $capacity['remaining'] < 1
+                        ? 'The conference is full: this registration cannot be set to pending or confirmed until a place is freed or the capacity is increased.'
+                        : 'Setting this registration to pending or confirmed takes one of the free places.' ?>
+                <?php endif; ?></p>
             <div class="status-actions">
-                <?php foreach ($statusActions as $key => [$label, $class]): ?>
-                    <?php if ($reg['statut'] !== $key): ?>
+                <?php
+                $holdsPlace = in_array($reg['statut'], STATUSES_TAKING_PLACE, true);
+                foreach ($statusActions as $key => [$label, $class]):
+                    // Hide actions that would need a free place when none is available.
+                    $needsPlace = in_array($key, STATUSES_TAKING_PLACE, true) && !$holdsPlace;
+                ?>
+                    <?php if ($reg['statut'] !== $key && !($needsPlace && $capacity['remaining'] < 1)): ?>
                         <?= admin_action_form('admin/inscription.php', ['action' => 'status', 'id' => $rid, 'statut' => $key], $label, $class,
-                            $key === 'refusee' ? 'Reject this registration?' : null) ?>
+                            $confirmMessages[$key] ?? null) ?>
                     <?php endif; ?>
                 <?php endforeach; ?>
             </div>

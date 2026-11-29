@@ -9,42 +9,19 @@ require APP_ROOT . '/includes/admin.php';
 $me = require_organizer();
 
 const PER_PAGE = 25;
-$statuses   = ['en_attente' => 'Pending', 'confirmee' => 'Confirmed', 'refusee' => 'Rejected', 'liste_attente' => 'Waiting list', 'desistee' => 'Withdrawn'];
-$categories = ['etudiant' => 'Student', 'professionnel' => 'Professional', 'academique' => 'Academic'];
+$statuses   = REGISTRATION_STATUSES;
+$categories = REGISTRATION_CATEGORIES;
 
-// ---- Filters (GET) -------------------------------------------------------
-$q        = clean_text(is_string($_GET['q'] ?? null) ? $_GET['q'] : '');
-$q        = mb_substr($q, 0, 100);
-$statut   = is_string($_GET['statut'] ?? null) && isset($statuses[$_GET['statut']]) ? $_GET['statut'] : '';
-$categorie = is_string($_GET['categorie'] ?? null) && isset($categories[$_GET['categorie']]) ? $_GET['categorie'] : '';
-$sessionId = input_id('session');
-$page     = input_id('page') ?? 1;
-
-$where  = [];
-$params = [];
-if ($q !== '') {
-    $like = '%' . addcslashes($q, '%_\\') . '%';
-    $where[] = '(i.nom LIKE ? OR i.prenom LIKE ? OR i.email LIKE ? OR i.organisation LIKE ? OR i.telephone LIKE ?
-                 OR CONCAT(i.prenom, \' \', i.nom) LIKE ? OR CONCAT(i.nom, \' \', i.prenom) LIKE ?)';
-    array_push($params, $like, $like, $like, $like, $like, $like, $like);
-    if (ctype_digit(ltrim($q, '#'))) {           // search by reference number
-        $where[count($where) - 1] = '(' . $where[count($where) - 1] . ' OR i.id = ?)';
-        $params[] = (int) ltrim($q, '#');
-    }
-}
-if ($statut !== '') {
-    $where[] = 'i.statut = ?';
-    $params[] = $statut;
-}
-if ($categorie !== '') {
-    $where[] = 'i.categorie = ?';
-    $params[] = $categorie;
-}
-if ($sessionId !== null) {
-    $where[] = 'EXISTS (SELECT 1 FROM inscription_sessions l WHERE l.inscription_id = i.id AND l.session_id = ?)';
-    $params[] = $sessionId;
-}
-$whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+// ---- Filters (GET), shared with the CSV export ---------------------------
+$filters   = registration_filters();
+$q         = $filters['q'];
+$statut    = $filters['statut'];
+$categorie = $filters['categorie'];
+$sessionId = $filters['session'];
+$where     = $filters['where'];
+$params    = $filters['params'];
+$whereSql  = $filters['sql'];
+$page      = input_id('page') ?? 1;
 
 $countStmt = db()->prepare("SELECT COUNT(*) FROM inscriptions i $whereSql");
 $countStmt->execute($params);
@@ -54,7 +31,7 @@ $page  = min($page, $pages);
 $offset = ($page - 1) * PER_PAGE;
 
 $listStmt = db()->prepare(
-    "SELECT i.id, i.nom, i.prenom, i.email, i.organisation, i.categorie, i.statut, i.date_inscription,
+    "SELECT i.id, i.nom, i.prenom, i.email, i.organisation, i.categorie, i.statut, i.date_inscription, i.date_promotion,
             i.certificat_path IS NOT NULL AS has_certificate,
             (SELECT COUNT(*) FROM inscription_sessions l WHERE l.inscription_id = i.id) AS sessions
        FROM inscriptions i
@@ -66,11 +43,7 @@ $listStmt->execute($params);
 $rows = $listStmt->fetchAll();
 
 // Waiting-list positions (registration order).
-$positions = [];
-$n = 0;
-foreach (db()->query("SELECT id FROM inscriptions WHERE statut = 'liste_attente' ORDER BY date_inscription, id")->fetchAll(PDO::FETCH_COLUMN) as $wid) {
-    $positions[(int) $wid] = ++$n;
-}
+$positions = waitlist_positions();
 
 $sessionsList = db()->query('SELECT id, date_session, heure_debut, titre FROM programme ORDER BY date_session, heure_debut')->fetchAll();
 $sessionOptions = ['' => 'All sessions'];
@@ -186,16 +159,22 @@ require APP_ROOT . '/includes/admin_header.php';
                         <td><time datetime="<?= e(format_date($r['date_inscription'], 'c')) ?>"><?= e(format_date($r['date_inscription'], 'j M Y, H:i')) ?></time></td>
                         <td>
                             <span class="badge badge-<?= e($r['statut']) ?>"><?= e(status_label($r['statut'])) ?><?= isset($positions[$rid]) ? ' #' . $positions[$rid] : '' ?></span>
+                            <?php if ($r['date_promotion'] !== null): ?><span class="tag" title="Promoted from the waiting list on <?= e(format_date($r['date_promotion'], 'j M Y, H:i')) ?>">Promoted</span><?php endif; ?>
                         </td>
                         <td class="cell-actions">
-                            <?php if ($r['statut'] !== 'confirmee' && $r['statut'] !== 'desistee'): ?>
+                            <?php
+                            // "Confirm" is offered only when it can succeed: a registration that
+                            // does not hold a place needs a free one.
+                            $holdsPlace = in_array($r['statut'], STATUSES_TAKING_PLACE, true);
+                            $canConfirm = $r['statut'] !== 'confirmee' && $r['statut'] !== 'desistee' && ($holdsPlace || $capacity['remaining'] > 0);
+                            ?>
+                            <?php if ($canConfirm): ?>
                                 <?= admin_action_form('admin/inscription.php', ['action' => 'status', 'id' => $rid, 'statut' => 'confirmee', 'return' => $returnTo], 'Confirm', 'btn-sm btn-success') ?>
                             <?php endif; ?>
                             <?php if ($r['statut'] !== 'refusee' && $r['statut'] !== 'desistee'): ?>
                                 <?= admin_action_form('admin/inscription.php', ['action' => 'status', 'id' => $rid, 'statut' => 'refusee', 'return' => $returnTo], 'Reject', 'btn-sm btn-outline-danger',
                                     'Reject the registration of ' . person_name($r['prenom'], $r['nom']) . '?') ?>
                             <?php endif; ?>
-                            <a class="btn btn-outline btn-sm" href="<?= e(url('admin/inscription.php?id=' . $rid)) ?>">View</a>
                         </td>
                     </tr>
                 <?php endforeach; ?>

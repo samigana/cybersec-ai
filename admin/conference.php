@@ -98,7 +98,7 @@ if (is_post()) {
                     $lat === null ? null : round($lat, 6), $lon === null ? null : round($lon, 6), $capacityValue,
                 ]);
                 // More places available: let the waiting list use them (bonus feature).
-                return ($capacityValue > $capacity['capacity'] && function_exists('promote_waitlist'))
+                return $capacityValue > $capacity['capacity']
                     ? promote_waitlist($pdo) : [];
             });
             flash('success', 'Conference information saved. The public site is up to date.'

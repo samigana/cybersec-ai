@@ -44,6 +44,49 @@ function with_capacity_lock(callable $fn)
 }
 
 /**
+ * Automatic waiting-list promotion (bonus §3.11).
+ *
+ * MUST be called inside with_capacity_lock(): the capacity row is locked,
+ * so the number of free places computed here cannot change concurrently,
+ * and exactly one waiting-list registration is promoted per free place
+ * (never more). Registrations are promoted in arrival order
+ * (date_inscription, then id) and become "pending" (en_attente), which
+ * takes a place.
+ *
+ * @return int[] IDs of the promoted registrations, in promotion order
+ */
+function promote_waitlist(PDO $pdo): array
+{
+    if (!$pdo->inTransaction()) {
+        throw new LogicException('promote_waitlist() must run inside with_capacity_lock().');
+    }
+    $free = capacity_status()['remaining'];
+    if ($free < 1) {
+        return [];
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT id FROM inscriptions
+          WHERE statut = 'liste_attente'
+          ORDER BY date_inscription, id
+          LIMIT ?
+          FOR UPDATE"
+    );
+    $stmt->bindValue(1, $free, PDO::PARAM_INT);
+    $stmt->execute();
+    $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+    $promote = $pdo->prepare(
+        "UPDATE inscriptions SET statut = 'en_attente', date_promotion = NOW()
+          WHERE id = ? AND statut = 'liste_attente'"
+    );
+    foreach ($ids as $id) {
+        $promote->execute([$id]);
+    }
+    return $ids;
+}
+
+/**
  * Create a registration.
  * The status is decided under the capacity lock:
  *   - a place is available  -> 'en_attente' (pending, takes a place)
@@ -74,6 +117,11 @@ function create_registration(array $data): array
             }
         }
 
+        // Fairness: people already waiting get any free place before a newcomer.
+        if ($capacity['remaining'] > 0 && $capacity['waitlist'] > 0) {
+            promote_waitlist($pdo);
+            $capacity = capacity_status();
+        }
         $statut = $capacity['remaining'] > 0 ? 'en_attente' : 'liste_attente';
 
         try {
