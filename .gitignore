@@ -1,0 +1,14 @@
+# Local configuration with database credentials
+includes/config.php
+
+# User uploads (personal data) — keep the folders and their protection only
+uploads/certificats/*
+!uploads/certificats/.htaccess
+uploads/photos/*
+!uploads/photos/.htaccess
+
+# OS / editor files
+Thumbs.db
+.DS_Store
+.vscode/
+/*.pdf

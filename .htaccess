@@ -1,0 +1,9 @@
+# CyberSec 2027 — root access rules
+Options -Indexes
+DirectoryIndex index.php
+
+# Never serve hidden files/folders (.git, .htaccess, ...) or project documents.
+RedirectMatch 404 "/\.(?!well-known)"
+<FilesMatch "(?i)\.(md|sql|pdf|log|ini|bak|example\.php)$">
+    Require all denied
+</FilesMatch>
