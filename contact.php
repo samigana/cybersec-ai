@@ -1,0 +1,106 @@
+<?php
+/**
+ * Contact page (§3.7): contact form + official social media links.
+ * Server-side processing (validation, storage in messages_contact) is
+ * added in Phase 3.
+ */
+declare(strict_types=1);
+require __DIR__ . '/includes/bootstrap.php';
+
+$conf    = conference_info();
+$errors  = [];      // field => message (filled by server-side validation)
+$old     = [];      // previously submitted values
+$success = false;
+
+$val = static fn (string $k): string => (string) ($old[$k] ?? '');
+$err = static fn (string $k): string => (string) ($errors[$k] ?? '');
+
+$pageTitle = 'Contact';
+$activeNav = 'contact';
+require __DIR__ . '/includes/header.php';
+?>
+<section class="page-hero">
+    <div class="container">
+        <span class="eyebrow eyebrow-light">Contact</span>
+        <h1>Contact the organizers</h1>
+        <p>A question about <?= e($conf['titre']) ?>? Send us a message.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container contact-grid">
+        <div class="form-card">
+            <?php if ($success): ?>
+                <div class="alert alert-success" role="status">
+                    <p><strong>Thank you, your message has been sent.</strong> The organizers will reply by e-mail.</p>
+                </div>
+            <?php endif; ?>
+            <?php if ($errors): ?>
+                <div class="alert alert-error" role="alert">
+                    <p><strong>Your message could not be sent.</strong> Please correct the highlighted fields.</p>
+                    <?php if (!empty($errors['_form'])): ?><p><?= e($errors['_form']) ?></p><?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <form method="post" action="<?= e(url('contact.php')) ?>" data-validate class="form" id="contact-form">
+                <?= csrf_field() ?>
+
+                <div class="form-row">
+                    <div class="field<?= $err('nom') ? ' has-error' : '' ?>">
+                        <label for="c-nom">Name <span class="req" aria-hidden="true">*</span></label>
+                        <input type="text" id="c-nom" name="nom" required maxlength="150" minlength="2" autocomplete="name"
+                               data-label="Name" data-rule="name" value="<?= e($val('nom')) ?>"
+                               aria-describedby="c-nom-error"<?= $err('nom') ? ' class="is-invalid" aria-invalid="true"' : '' ?>>
+                        <p class="field-error" id="c-nom-error"><?= e($err('nom')) ?></p>
+                    </div>
+                    <div class="field<?= $err('email') ? ' has-error' : '' ?>">
+                        <label for="c-email">E-mail address <span class="req" aria-hidden="true">*</span></label>
+                        <input type="email" id="c-email" name="email" required maxlength="190" autocomplete="email"
+                               data-label="E-mail address" value="<?= e($val('email')) ?>"
+                               aria-describedby="c-email-error"<?= $err('email') ? ' class="is-invalid" aria-invalid="true"' : '' ?>>
+                        <p class="field-error" id="c-email-error"><?= e($err('email')) ?></p>
+                    </div>
+                </div>
+
+                <div class="field<?= $err('sujet') ? ' has-error' : '' ?>">
+                    <label for="c-sujet">Subject <span class="req" aria-hidden="true">*</span></label>
+                    <input type="text" id="c-sujet" name="sujet" required maxlength="200" minlength="3"
+                           data-label="Subject" value="<?= e($val('sujet')) ?>"
+                           aria-describedby="c-sujet-error"<?= $err('sujet') ? ' class="is-invalid" aria-invalid="true"' : '' ?>>
+                    <p class="field-error" id="c-sujet-error"><?= e($err('sujet')) ?></p>
+                </div>
+
+                <div class="field<?= $err('message') ? ' has-error' : '' ?>">
+                    <label for="c-message">Message <span class="req" aria-hidden="true">*</span></label>
+                    <textarea id="c-message" name="message" required rows="7" minlength="10" maxlength="5000"
+                              data-label="Message" aria-describedby="c-message-hint c-message-error"<?= $err('message') ? ' class="is-invalid" aria-invalid="true"' : '' ?>><?= e($val('message')) ?></textarea>
+                    <p class="field-hint" id="c-message-hint">10 to 5,000 characters.</p>
+                    <p class="field-error" id="c-message-error"><?= e($err('message')) ?></p>
+                </div>
+
+                <p class="form-note"><span class="req" aria-hidden="true">*</span> Required fields</p>
+                <button type="submit" class="btn btn-primary">Send message</button>
+            </form>
+        </div>
+
+        <aside class="contact-aside">
+            <div class="aside-card">
+                <h2>Follow the conference</h2>
+                <p>News and announcements on our official accounts.</p>
+                <ul class="social-list">
+                    <?php foreach ((array) config('social', []) as $network => $link): ?>
+                        <li><a href="<?= e($link) ?>" target="_blank" rel="noopener noreferrer"><?= e($network) ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+            <div class="aside-card">
+                <h2>Before you write</h2>
+                <p>Fees, cancellation, access and catering are covered in the <a href="<?= e(url('faq.php')) ?>">FAQ</a>.</p>
+                <p>Venue and map: <a href="<?= e(url('lieu.php')) ?>"><?= e($conf['lieu_nom']) ?></a></p>
+            </div>
+        </aside>
+    </div>
+</section>
+<?php
+$pageScripts = ['forms.js'];
+require __DIR__ . '/includes/footer.php';
