@@ -141,7 +141,7 @@ a.stat-card:hover { border-color: rgba(34, 211, 238, .45); transform: translateY
 .column-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .column-chart .axis { stroke: var(--c-line-strong); stroke-width: 1; }
 .column-chart .grid { stroke: var(--c-line); stroke-width: 1; stroke-dasharray: 4 4; }
-.column-chart .axis-text { fill: var(--c-muted); font: 11px var(--font-mono); }
+.column-chart .axis-text { fill: var(--c-muted); font: 14px var(--font-mono); }
 .column-chart .col-hit { fill: transparent; }
 .column-chart .col:hover .col-hit { fill: rgba(140, 175, 235, .06); }
 .column-chart .col-bar { fill: #22d3ee; }
