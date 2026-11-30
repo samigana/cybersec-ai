@@ -10,6 +10,13 @@
 declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
+// A participant who is already logged in has a registration: show their account
+// instead of the form (except for the one-time confirmation right after registering).
+$me = current_participant();
+if ($me !== null && !(isset($_GET['registered']) && (int) ($_SESSION['registration_done'] ?? 0) === (int) $me['id'])) {
+    redirect('compte.php');
+}
+
 $conf = conference_info();
 $days = get_sessions_by_day(true); // breaks are not selectable
 
@@ -51,6 +58,8 @@ if (is_post()) {
             'sessions'     => [],
         ];
         $sessionIds = post_id_list('sessions');
+        $password = post_string('password');
+        $passwordConfirm = post_string('password_confirm');
 
         // ---- Validate ------------------------------------------------------
         if ($e = validate_person_name($old['nom'], 'Last name')) {
@@ -83,6 +92,10 @@ if (is_post()) {
             }
         }
 
+        if ($e = validate_new_password($password, $passwordConfirm)) {
+            $errors['password'] = $e;
+        }
+
         if ($old['conditions'] !== '1') {
             $errors['conditions'] = 'You must accept the terms of use to register.';
         }
@@ -103,6 +116,10 @@ if (is_post()) {
                 $errors['certificat'] = 'For security reasons, please select your certificate again.';
             }
         }
+        // Passwords are never sent back to the browser.
+        if ($errors && !isset($errors['password'])) {
+            $errors['password'] = 'For security reasons, please enter your password again.';
+        }
 
         // ---- Save ----------------------------------------------------------
         if (!$errors) {
@@ -117,13 +134,17 @@ if (is_post()) {
                     'categorie'       => $old['categorie'],
                     'certificat_path' => $certificatePath,
                     'sessions'        => $old['sessions'],
+                    'password_hash'   => password_hash($password, PASSWORD_DEFAULT),
                 ]);
+                unset($password, $passwordConfirm);
+                // The new registration is also the participant's account: log them in.
+                participant_start_session($saved['id']);
                 $_SESSION['registration_done'] = $saved['id'];
-                csrf_rotate();
+                flash('success', 'Your account has been created. You are now logged in.');
                 redirect('inscription.php?registered=1');
             } catch (DuplicateRegistrationException $ex) {
                 upload_delete($certificatePath);
-                $errors['email'] = 'A registration already exists for this e-mail address.';
+                $errors['email'] = 'A registration already exists for this e-mail address. Log in to see it.';
             } catch (InvalidSessionsException $ex) {
                 upload_delete($certificatePath);
                 $errors['sessions'] = 'One of the selected sessions is no longer available. Please review your selection.';
@@ -197,9 +218,11 @@ require __DIR__ . '/includes/header.php';
                             </dd></div>
                         <?php endif; ?>
                     </dl>
+                    <p>Your personal account has been created with this e-mail address and you are now logged in.
+                        Use it at any time to follow the status of your registration.</p>
                     <div class="confirmation-actions">
+                        <a class="btn btn-primary btn-sm" href="<?= e(url('compte.php')) ?>">Go to my account</a>
                         <a class="btn btn-outline btn-sm" href="<?= e(url('programme.php')) ?>">View the program</a>
-                        <a class="btn btn-outline btn-sm" href="<?= e(url('inscription.php')) ?>">Register another participant</a>
                     </div>
                 </div>
             <?php else: ?>
@@ -262,7 +285,29 @@ require __DIR__ . '/includes/header.php';
                 </fieldset>
 
                 <fieldset class="form-section">
-                    <legend><span class="step">02</span>Category</legend>
+                    <legend><span class="step">02</span>Your account</legend>
+                    <p class="field-hint">Your e-mail address and this password let you log in later to follow your registration.</p>
+                    <div class="form-row">
+                        <div class="field<?= $err('password') ? ' has-error' : '' ?>">
+                            <label for="r-password">Password <span class="req" aria-hidden="true">*</span></label>
+                            <input type="password" id="r-password" name="password" required minlength="<?= PARTICIPANT_MIN_PASSWORD ?>" maxlength="72"
+                                   autocomplete="new-password" data-label="Password" data-rule="password"
+                                   aria-describedby="r-password-hint r-password-error"<?= $invalidAttr('password') ?>>
+                            <p class="field-hint" id="r-password-hint">At least <?= PARTICIPANT_MIN_PASSWORD ?> characters, with letters and digits.</p>
+                            <p class="field-error" id="r-password-error"><?= e($err('password')) ?></p>
+                        </div>
+                        <div class="field">
+                            <label for="r-password-confirm">Confirm password <span class="req" aria-hidden="true">*</span></label>
+                            <input type="password" id="r-password-confirm" name="password_confirm" required maxlength="72"
+                                   autocomplete="new-password" data-label="Password confirmation" data-match="#r-password"
+                                   aria-describedby="r-password-confirm-error">
+                            <p class="field-error" id="r-password-confirm-error"></p>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="form-section">
+                    <legend><span class="step">03</span>Category</legend>
                     <div class="field<?= $err('categorie') ? ' has-error' : '' ?>">
                         <label for="r-categorie">Participant category <span class="req" aria-hidden="true">*</span></label>
                         <select id="r-categorie" name="categorie" required data-label="Participant category" aria-describedby="r-categorie-error"<?= $invalidAttr('categorie') ?>>
@@ -289,7 +334,7 @@ require __DIR__ . '/includes/header.php';
 
                 <fieldset class="form-section sessions-fieldset<?= $err('sessions') ? ' has-error' : '' ?>"
                     <?= $days ? 'data-required-group data-msg="Select at least one session."' : '' ?> aria-describedby="r-sessions-error">
-                    <legend><span class="step">03</span>Desired sessions <?= $days ? '<span class="req" aria-hidden="true">*</span>' : '' ?></legend>
+                    <legend><span class="step">04</span>Desired sessions <?= $days ? '<span class="req" aria-hidden="true">*</span>' : '' ?></legend>
                     <?php if (!$days): ?>
                         <p class="empty-state">The program has not been published yet: session selection will be available soon.</p>
                     <?php else: ?>
@@ -320,7 +365,7 @@ require __DIR__ . '/includes/header.php';
                 </fieldset>
 
                 <fieldset class="form-section">
-                    <legend><span class="step">04</span>Terms of use</legend>
+                    <legend><span class="step">05</span>Terms of use</legend>
                     <details class="terms" id="terms">
                         <summary>Read the terms of use</summary>
                         <div class="terms-body">
@@ -368,6 +413,13 @@ require __DIR__ . '/includes/header.php';
                         : 'Places are counted from confirmed and pending registrations.' ?>
                 </p>
             </div>
+            <?php if ($result === null): ?>
+            <div class="aside-card">
+                <h2>Already registered?</h2>
+                <p class="aside-small">Log in with your e-mail and password to see your registration.</p>
+                <a class="btn btn-outline btn-sm" href="<?= e(url('connexion.php')) ?>">Log in</a>
+            </div>
+            <?php endif; ?>
             <div class="aside-card">
                 <h2>How it works</h2>
                 <ol class="steps">

@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS inscriptions (
   statut                ENUM('en_attente','confirmee','refusee','liste_attente','desistee')
                           NOT NULL DEFAULT 'en_attente',
   conditions_acceptees  TINYINT(1)   NOT NULL,
+  password_hash         VARCHAR(255) NULL,          -- participant account (password_hash()); NULL = no password set yet
   date_inscription      DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   date_promotion        DATETIME     NULL,
   updated_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

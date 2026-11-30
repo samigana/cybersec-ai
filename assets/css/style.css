@@ -934,3 +934,13 @@ body.has-lightbox { overflow: hidden; }
 @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c-accent); box-shadow: 0 0 10px var(--c-accent); animation: pulse-dot 2s ease-in-out infinite; }
 .gallery-note { margin-top: 1.25rem; }
+
+/* ---------------------------------------------------- Participant account */
+.nav-account { display: inline-flex; align-items: center; gap: .45rem; }
+.nav-account-icon { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; position: relative; }
+.nav-account-icon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: currentColor; }
+.account-status { display: flex; align-items: flex-start; gap: 1rem; margin: 1rem 0 0; }
+.account-status .badge { flex: none; }
+.account-status p { margin: 0; }
+.confirmation-actions .inline-form { display: inline; margin: 0; }
+@media (max-width: 900px) { .site-nav li.nav-login { margin: 0; } }

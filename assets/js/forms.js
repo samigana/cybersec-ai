@@ -39,6 +39,9 @@
         },
         email: function (v) {
             return EMAIL_RE.test(v) ? '' : 'Enter a valid e-mail address, e.g. name@example.org.';
+        },
+        password: function (v) {
+            return /[A-Za-zÀ-ɏ]/.test(v) && /\d/.test(v) ? '' : 'The password must contain at least one letter and one digit.';
         }
     };
 
@@ -98,6 +101,10 @@
         if (el.type === 'email') {
             var emailMsg = rules.email(value);
             if (emailMsg) { return emailMsg; }
+        }
+        var match = $el.data('match');
+        if (match && $el.val() !== $(match).val()) {
+            return 'The two passwords do not match.';
         }
         var rule = $el.data('rule');
         if (rule && rules[rule]) {
@@ -184,6 +191,15 @@
                 }
                 $(this).data('touched', true);
                 checkField(this);
+            });
+            // Re-check a confirmation field when the value it must match changes.
+            $form.on('input change', 'input', function () {
+                var $el = $(this);
+                $form.find('[data-match]').each(function () {
+                    if ($el.is($(this).data('match')) && ($(this).data('touched') || $(this).hasClass('is-invalid'))) {
+                        checkField(this);
+                    }
+                });
             });
             $form.on('input', 'input, textarea', function () {
                 if ($(this).data('touched') || $(this).hasClass('is-invalid')) {

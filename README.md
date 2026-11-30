@@ -35,6 +35,7 @@ SQL (MySQL / MariaDB), Git. No framework, no other dependency, no external asset
    *Existing database from the previous version* (adds the new columns, keeps all data):
    ```
    C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\migrations\001_cybersec_ai.sql
+   C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\migrations\002_participant_accounts.sql
    C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\demo_data.sql
    ```
    All three scripts are idempotent and never delete data. `demo_data.sql` is optional.
@@ -93,6 +94,19 @@ it disappears automatically when no demonstration rows remain.
 **Remaining places = maximum capacity − (pending + confirmed registrations).** Rejected,
 waiting-list and withdrawn registrations do not count. When no place is left, nobody can take
 a place: new registrations go to the waiting list (bonus §3.11).
+
+### Participant accounts (extra)
+Each registration is also a personal account. The registration form asks for a password
+(min. 8 characters, letters and digits, stored with `password_hash()`); after registering the
+participant is logged in automatically. While logged in, every "Register now" button is replaced
+by **My account / My registration**, and the registration form redirects to the account page.
+
+| Feature | File |
+|---|---|
+| Participant login (e-mail + password, throttled) | `connexion.php` |
+| My account: status (pending / confirmed / rejected / waiting list position), details, sessions | `compte.php` |
+| Logout (POST + CSRF) | `deconnexion.php` |
+| Set or reset a participant's password (registrations made before accounts existed, forgotten password) | `setup/set_participant_password.php` (CLI only) |
 
 ### Organizer area (§3.10)
 | Feature | File |
@@ -158,8 +172,10 @@ uploads/certificats/                           student certificates (no web acce
 uploads/photos/                                speaker / team photos (no script execution)
 database/schema.sql                            database creation script
 database/migrations/001_cybersec_ai.sql        upgrade of an existing database
+database/migrations/002_participant_accounts.sql  adds participant account passwords
 database/demo_data.sql                         optional demonstration content
 setup/create_organizer.php                     organizer account creation (CLI only)
+setup/set_participant_password.php             participant account password (CLI only)
 ```
 
 ## 9. Known limitations

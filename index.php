@@ -58,7 +58,8 @@ require __DIR__ . '/includes/header.php';
                 </li>
             </ul>
             <div class="hero-actions">
-                <a class="btn btn-primary btn-lg btn-arrow" href="<?= e(url('inscription.php')) ?>">Register now</a>
+                <?php [$ctaHref, $ctaLabel] = register_cta(); ?>
+                <a class="btn btn-primary btn-lg btn-arrow" href="<?= e($ctaHref) ?>"><?= e($ctaLabel) ?></a>
                 <a class="btn btn-ghost-light btn-lg" href="<?= e(url('programme.php')) ?>">View program</a>
             </div>
         </div>
@@ -289,7 +290,8 @@ require __DIR__ . '/includes/header.php';
                     <span><?= e(conference_dates_label($conf)) ?></span>
                 </p>
             </div>
-            <a class="btn btn-primary btn-lg btn-arrow" href="<?= e(url('inscription.php')) ?>"><?= $capacity['full'] ? 'Join the waiting list' : 'Register now' ?></a>
+            <?php [$ctaHref, $ctaLabel] = register_cta($capacity['full'] ? 'Join the waiting list' : 'Register now'); ?>
+            <a class="btn btn-primary btn-lg btn-arrow" href="<?= e($ctaHref) ?>"><?= e($ctaLabel) ?></a>
         </div>
     </div>
 </section>

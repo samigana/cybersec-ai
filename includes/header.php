@@ -22,6 +22,11 @@ $navItems = [
     'gallery'   => ['galerie.php',      'Gallery'],
     'contact'   => ['contact.php',      'Contact'],
 ];
+// Logged-in participant (registrant account): replaces "Register now" in the navigation.
+$participant = current_participant();
+if ($participant !== null) {
+    header('Cache-Control: no-store, private'); // personalized page
+}
 $fullTitle = ($pageTitle !== '' ? $pageTitle . ' · ' : '') . $conf['titre']
     . ($conf['sous_titre'] !== '' ? ' — ' . $conf['sous_titre'] : '');
 ?>
@@ -64,9 +69,20 @@ $fullTitle = ($pageTitle !== '' ? $pageTitle . ' · ' : '') . $conf['titre']
                         <a href="<?= e(url($href)) ?>"<?= $key === $activeNav ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
                     </li>
                 <?php endforeach; ?>
-                <li>
-                    <a class="btn btn-primary btn-sm" href="<?= e(url('inscription.php')) ?>"<?= $activeNav === 'register' ? ' aria-current="page"' : '' ?>>Register now</a>
-                </li>
+                <?php if ($participant !== null): ?>
+                    <li>
+                        <a class="btn btn-primary btn-sm nav-account" href="<?= e(url('compte.php')) ?>"<?= $activeNav === 'account' ? ' aria-current="page"' : '' ?>>
+                            <span class="nav-account-icon" aria-hidden="true"></span>My account
+                        </a>
+                    </li>
+                <?php else: ?>
+                    <li class="nav-login">
+                        <a href="<?= e(url('connexion.php')) ?>"<?= $activeNav === 'login' ? ' aria-current="page"' : '' ?>>Log in</a>
+                    </li>
+                    <li>
+                        <a class="btn btn-primary btn-sm" href="<?= e(url('inscription.php')) ?>"<?= $activeNav === 'register' ? ' aria-current="page"' : '' ?>>Register now</a>
+                    </li>
+                <?php endif; ?>
             </ul>
         </nav>
     </div>

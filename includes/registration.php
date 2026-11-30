@@ -94,7 +94,7 @@ function promote_waitlist(PDO $pdo): array
  *
  * @param array{nom:string, prenom:string, email:string, telephone:string,
  *              organisation:string, categorie:string, certificat_path:?string,
- *              sessions:int[]} $data validated data
+ *              sessions:int[], password_hash?:?string} $data validated data
  * @return array{id:int, statut:string}
  */
 function create_registration(array $data): array
@@ -127,11 +127,12 @@ function create_registration(array $data): array
         try {
             $pdo->prepare(
                 'INSERT INTO inscriptions
-                    (nom, prenom, email, telephone, organisation, categorie, certificat_path, statut, conditions_acceptees)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)'
+                    (nom, prenom, email, telephone, organisation, categorie, certificat_path, statut, conditions_acceptees, password_hash)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)'
             )->execute([
                 $data['nom'], $data['prenom'], $data['email'], $data['telephone'],
                 $data['organisation'], $data['categorie'], $data['certificat_path'], $statut,
+                $data['password_hash'] ?? null,
             ]);
         } catch (PDOException $e) {
             if (($e->errorInfo[1] ?? 0) === 1062) { // duplicate key (unique e-mail)
@@ -179,6 +180,9 @@ function get_registration(int $id): ?array
     if (!$reg) {
         return null;
     }
+    // Never pass the password hash around: only whether an account exists.
+    $reg['has_account'] = !empty($reg['password_hash']);
+    unset($reg['password_hash']);
     $s = db()->prepare(
         'SELECT p.id, p.jour, p.date_session, p.heure_debut, p.heure_fin, p.titre, p.salle
            FROM inscription_sessions l

@@ -41,7 +41,12 @@ $socials     = social_links($conf);
         <nav aria-label="Footer navigation — participants">
             <p class="footer-label">Participants</p>
             <ul class="footer-links">
-                <li><a href="<?= e(url('inscription.php')) ?>">Registration</a></li>
+                <?php if (current_participant() !== null): ?>
+                    <li><a href="<?= e(url('compte.php')) ?>">My account</a></li>
+                <?php else: ?>
+                    <li><a href="<?= e(url('inscription.php')) ?>">Registration</a></li>
+                    <li><a href="<?= e(url('connexion.php')) ?>">Participant login</a></li>
+                <?php endif; ?>
                 <li><a href="<?= e(url('faq.php')) ?>">FAQ</a></li>
                 <li><a href="<?= e(url('contact.php')) ?>">Contact</a></li>
                 <li><a href="<?= e(url('admin/login.php')) ?>">Organizer area</a></li>

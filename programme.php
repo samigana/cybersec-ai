@@ -110,7 +110,8 @@ require __DIR__ . '/includes/header.php';
                     <h2>Choose your sessions</h2>
                     <p>Select the sessions you would like to attend directly in the registration form.</p>
                 </div>
-                <a class="btn btn-primary btn-lg btn-arrow" href="<?= e(url('inscription.php')) ?>">Register now</a>
+                <?php [$ctaHref, $ctaLabel] = register_cta(); ?>
+                <a class="btn btn-primary btn-lg btn-arrow" href="<?= e($ctaHref) ?>"><?= e($ctaLabel) ?></a>
             </div>
         <?php endif; ?>
     </div>
