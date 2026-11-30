@@ -180,11 +180,11 @@ function get_registration(int $id): ?array
         return null;
     }
     $s = db()->prepare(
-        'SELECT p.id, p.date_session, p.heure_debut, p.heure_fin, p.titre, p.salle
+        'SELECT p.id, p.jour, p.date_session, p.heure_debut, p.heure_fin, p.titre, p.salle
            FROM inscription_sessions l
            JOIN programme p ON p.id = l.session_id
           WHERE l.inscription_id = ?
-          ORDER BY p.date_session, p.heure_debut'
+          ORDER BY p.jour, p.heure_debut'
     );
     $s->execute([$id]);
     $reg['sessions'] = $s->fetchAll();

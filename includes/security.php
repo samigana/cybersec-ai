@@ -44,7 +44,7 @@ function start_secure_session(): void
     ini_set('session.cookie_httponly', '1');
     // Session IDs: PHP's default generator (128 bits of randomness) is used.
 
-    session_name('CYBERSEC2027SESSID');
+    session_name('CYBERSECAISESSID');
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => config('app.base_url', '/') . '/',

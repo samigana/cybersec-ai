@@ -11,7 +11,7 @@ declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
 $conf = conference_info();
-$days = get_sessions_by_day();
+$days = get_sessions_by_day(true); // breaks are not selectable
 
 $errors = [];     // field => message (server-side validation)
 $old    = [];     // previously submitted values
@@ -160,7 +160,7 @@ require __DIR__ . '/includes/header.php';
     <div class="container">
         <span class="eyebrow eyebrow-light">Registration</span>
         <h1>Register for <?= e($conf['titre']) ?></h1>
-        <p><?= e(conference_dates_label($conf)) ?> · <?= e($conf['lieu_nom']) ?></p>
+        <p><?= e(conference_dates_label($conf)) ?> · <?= e(venue_label($conf)) ?> · Students, professionals and academics welcome.</p>
     </div>
 </section>
 
@@ -191,7 +191,7 @@ require __DIR__ . '/includes/header.php';
                             <div><dt>Sessions</dt><dd>
                                 <ul class="summary-sessions">
                                     <?php foreach ($result['sessions'] as $s): ?>
-                                        <li><?= e(format_date($s['date_session'], 'D j M')) ?> · <?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?> — <?= e($s['titre']) ?></li>
+                                        <li><?= e(day_short((int) $s['jour'], $conf)) ?> · <?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?> — <?= e($s['titre']) ?></li>
                                     <?php endforeach; ?>
                                 </ul>
                             </dd></div>
@@ -222,7 +222,7 @@ require __DIR__ . '/includes/header.php';
                 <?= csrf_field() ?>
 
                 <fieldset class="form-section">
-                    <legend>Participant</legend>
+                    <legend><span class="step">01</span>Participant</legend>
                     <div class="form-row">
                         <div class="field<?= $err('nom') ? ' has-error' : '' ?>">
                             <label for="r-nom">Last name <span class="req" aria-hidden="true">*</span></label>
@@ -262,7 +262,7 @@ require __DIR__ . '/includes/header.php';
                 </fieldset>
 
                 <fieldset class="form-section">
-                    <legend>Category</legend>
+                    <legend><span class="step">02</span>Category</legend>
                     <div class="field<?= $err('categorie') ? ' has-error' : '' ?>">
                         <label for="r-categorie">Participant category <span class="req" aria-hidden="true">*</span></label>
                         <select id="r-categorie" name="categorie" required data-label="Participant category" aria-describedby="r-categorie-error"<?= $invalidAttr('categorie') ?>>
@@ -289,21 +289,21 @@ require __DIR__ . '/includes/header.php';
 
                 <fieldset class="form-section sessions-fieldset<?= $err('sessions') ? ' has-error' : '' ?>"
                     <?= $days ? 'data-required-group data-msg="Select at least one session."' : '' ?> aria-describedby="r-sessions-error">
-                    <legend>Desired sessions <?= $days ? '<span class="req" aria-hidden="true">*</span>' : '' ?></legend>
+                    <legend><span class="step">03</span>Desired sessions <?= $days ? '<span class="req" aria-hidden="true">*</span>' : '' ?></legend>
                     <?php if (!$days): ?>
                         <p class="empty-state">The program has not been published yet: session selection will be available soon.</p>
                     <?php else: ?>
                         <p class="field-hint">Select one or more sessions you would like to attend.</p>
-                        <?php $n = 0; foreach ($days as $date => $sessions): $n++; ?>
+                        <?php foreach ($days as $jour => $sessions): ?>
                             <div class="session-pick-day">
-                                <p class="session-pick-date">Day <?= $n ?> · <?= e(format_date($date)) ?></p>
+                                <p class="session-pick-date"><?= e(day_label((int) $jour, $conf)) ?></p>
                                 <ul class="session-pick-list">
                                     <?php foreach ($sessions as $s): $sid = (int) $s['id']; ?>
                                         <li>
                                             <label class="session-pick">
                                                 <input type="checkbox" name="sessions[]" value="<?= $sid ?>"<?= in_array($sid, $selectedSessions, true) ? ' checked' : '' ?>>
                                                 <span class="session-pick-body">
-                                                    <span class="session-pick-time"><?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?></span>
+                                                    <span class="session-pick-time"><?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?> · <?= e(session_type_label($s['type_session'])) ?></span>
                                                     <span class="session-pick-title"><?= e($s['titre']) ?></span>
                                                     <span class="session-pick-meta">
                                                         <?= $s['intervenant_id'] !== null ? e(person_name($s['intervenant_prenom'], $s['intervenant_nom'])) . ' · ' : '' ?><?= e($s['salle']) ?>
@@ -320,14 +320,19 @@ require __DIR__ . '/includes/header.php';
                 </fieldset>
 
                 <fieldset class="form-section">
-                    <legend>Terms of use</legend>
+                    <legend><span class="step">04</span>Terms of use</legend>
                     <details class="terms" id="terms">
                         <summary>Read the terms of use</summary>
                         <div class="terms-body">
                             <p>The information entered in this form is used by the organizers only to manage your registration to <?= e($conf['titre']) ?> (review, confirmation, waiting list and communication about the event).</p>
                             <p>For students, the enrollment certificate is used only to verify student status. It is stored in a protected folder and is accessible only to the organizers.</p>
                             <p>Each registration is reviewed by the organizers and can be confirmed or rejected. When the conference is full, registrations are placed on a waiting list in order of arrival.</p>
-                            <p class="placeholder-note">[Placeholder] Full terms of use (data retention period, rights of access and deletion, contact of the data controller, photo/video consent) to be provided by the organizers.</p>
+                            <ul>
+                                <li>Your personal data is kept only for the organization of the conference and is not shared with third parties for commercial purposes.</li>
+                                <li>You may ask the organizers at any time, through the contact page, to access, correct or delete your data, or to withdraw your registration.</li>
+                                <li>Registering does not guarantee a place until the organizers confirm it. Practical conditions (fees, refunds, catering) are published in the FAQ.</li>
+                                <li>Participants agree to respect the other attendees, the speakers and the rules of the venue. Hands-on activities take place only in the isolated lab environments provided.</li>
+                            </ul>
                         </div>
                     </details>
                     <div class="field field-check<?= $err('conditions') ? ' has-error' : '' ?>">

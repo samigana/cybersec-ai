@@ -88,7 +88,7 @@ function validate_password(string $password, string $confirm): void
     }
 }
 
-out("CyberSec 2027 — organizer account setup\n");
+out("CYBERSEC AI — organizer account setup\n");
 out("----------------------------------------\n");
 
 $nom    = ask('Last name: ');

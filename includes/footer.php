@@ -8,38 +8,65 @@ declare(strict_types=1);
 
 $conf        = conference_info();
 $pageScripts = $pageScripts ?? [];
+$socials     = social_links($conf);
 ?>
 </main>
 
 <footer class="site-footer">
     <div class="container footer-grid">
-        <div>
-            <p class="footer-title"><?= e($conf['titre']) ?></p>
-            <p class="footer-meta"><?= e(conference_dates_label($conf)) ?></p>
-            <p class="footer-meta"><?= e($conf['lieu_nom']) ?></p>
+        <div class="footer-brand">
+            <a class="brand" href="<?= e(url('index.php')) ?>">
+                <span class="brand-mark" aria-hidden="true"></span>
+                <span class="brand-text">
+                    <span class="brand-name"><?= brand_html($conf['titre']) ?></span>
+                    <?php if ($conf['sous_titre'] !== ''): ?><span class="brand-tagline"><?= e($conf['sous_titre']) ?></span><?php endif; ?>
+                </span>
+            </a>
+            <p class="footer-about"><?= e($conf['theme']) ?></p>
+            <p class="footer-meta"><span>Dates</span><span><?= e(conference_dates_label($conf)) ?></span></p>
+            <p class="footer-meta"><span>Venue</span><span><?= e(venue_label($conf)) ?></span></p>
         </div>
 
-        <nav aria-label="Footer navigation">
+        <nav aria-label="Footer navigation — conference">
+            <p class="footer-label">Conference</p>
             <ul class="footer-links">
+                <li><a href="<?= e(url('index.php#about')) ?>">About</a></li>
                 <li><a href="<?= e(url('programme.php')) ?>">Program</a></li>
                 <li><a href="<?= e(url('intervenants.php')) ?>">Speakers</a></li>
+                <li><a href="<?= e(url('lieu.php')) ?>">Venue</a></li>
+                <li><a href="<?= e(url('galerie.php')) ?>">Gallery</a></li>
+            </ul>
+        </nav>
+
+        <nav aria-label="Footer navigation — participants">
+            <p class="footer-label">Participants</p>
+            <ul class="footer-links">
                 <li><a href="<?= e(url('inscription.php')) ?>">Registration</a></li>
+                <li><a href="<?= e(url('faq.php')) ?>">FAQ</a></li>
                 <li><a href="<?= e(url('contact.php')) ?>">Contact</a></li>
+                <li><a href="<?= e(url('admin/login.php')) ?>">Organizer area</a></li>
             </ul>
         </nav>
 
         <div>
             <p class="footer-label">Follow the conference</p>
-            <ul class="social-links">
-                <?php foreach ((array) config('social', []) as $network => $link): ?>
-                    <li><a href="<?= e($link) ?>" target="_blank" rel="noopener noreferrer"><?= e($network) ?></a></li>
-                <?php endforeach; ?>
-            </ul>
+            <?php if ($socials): ?>
+                <ul class="social-links">
+                    <?php foreach ($socials as $network => $link): ?>
+                        <li><a href="<?= e($link) ?>" target="_blank" rel="noopener noreferrer"><?= e($network) ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <p>Official accounts will be announced soon.</p>
+            <?php endif; ?>
+            <?php if ($conf['email_contact'] !== ''): ?>
+                <p class="footer-meta"><span>E-mail</span><a href="mailto:<?= e($conf['email_contact']) ?>"><?= e($conf['email_contact']) ?></a></p>
+            <?php endif; ?>
         </div>
     </div>
     <div class="container footer-bottom">
-        <p>&copy; <?= e(date('Y')) ?> <?= e($conf['titre']) ?></p>
-        <p><a href="<?= e(url('admin/login.php')) ?>">Organizer area</a></p>
+        <p>&copy; <?= e(date('Y')) ?> <?= e($conf['titre']) ?> · <?= e($conf['sous_titre']) ?></p>
+        <?php if (demo_content_exists()): ?><p>Profiles and sessions marked “Demo” are sample content, pending the official announcement.</p><?php endif; ?>
     </div>
 </footer>
 

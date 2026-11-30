@@ -4,12 +4,14 @@
  * Variables expected from the including page:
  *   $pageTitle (string)  — title of the page
  *   $activeNav (string)  — key of the active navigation item
+ *   $pageDescription (string, optional) — meta description
  */
 declare(strict_types=1);
 
 $conf      = conference_info();
 $pageTitle = $pageTitle ?? '';
 $activeNav = $activeNav ?? '';
+$metaDesc  = $pageDescription ?? ($conf['theme'] . ' — ' . mb_strimwidth(lines($conf['description'])[0] ?? '', 0, 120, '…'));
 
 $navItems = [
     'home'      => ['index.php',        'Home'],
@@ -20,14 +22,21 @@ $navItems = [
     'gallery'   => ['galerie.php',      'Gallery'],
     'contact'   => ['contact.php',      'Contact'],
 ];
+$fullTitle = ($pageTitle !== '' ? $pageTitle . ' · ' : '') . $conf['titre']
+    . ($conf['sous_titre'] !== '' ? ' — ' . $conf['sous_titre'] : '');
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e(($pageTitle !== '' ? $pageTitle . ' · ' : '') . $conf['titre']) ?></title>
-    <meta name="description" content="<?= e(mb_strimwidth($conf['description'], 0, 160, '…')) ?>">
+    <title><?= e($fullTitle) ?></title>
+    <meta name="description" content="<?= e(mb_strimwidth($metaDesc, 0, 160, '…')) ?>">
+    <meta name="theme-color" content="#050b18">
+    <meta property="og:title" content="<?= e($fullTitle) ?>">
+    <meta property="og:description" content="<?= e($conf['theme']) ?>">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/svg+xml" href="<?= e(asset('img/logo-mark.svg')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
 </head>
 <body>
@@ -35,9 +44,12 @@ $navItems = [
 
 <header class="site-header">
     <div class="container header-inner">
-        <a class="brand" href="<?= e(url('index.php')) ?>">
+        <a class="brand" href="<?= e(url('index.php')) ?>" aria-label="<?= e($conf['titre']) ?> — home">
             <span class="brand-mark" aria-hidden="true"></span>
-            <span class="brand-name"><?= e($conf['titre']) ?></span>
+            <span class="brand-text">
+                <span class="brand-name"><?= brand_html($conf['titre']) ?></span>
+                <?php if ($conf['sous_titre'] !== ''): ?><span class="brand-tagline"><?= e($conf['sous_titre']) ?></span><?php endif; ?>
+            </span>
         </a>
 
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
@@ -53,7 +65,7 @@ $navItems = [
                     </li>
                 <?php endforeach; ?>
                 <li>
-                    <a class="btn btn-primary btn-sm" href="<?= e(url('inscription.php')) ?>"<?= $activeNav === 'register' ? ' aria-current="page"' : '' ?>>Register</a>
+                    <a class="btn btn-primary btn-sm" href="<?= e(url('inscription.php')) ?>"<?= $activeNav === 'register' ? ' aria-current="page"' : '' ?>>Register now</a>
                 </li>
             </ul>
         </nav>

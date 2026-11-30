@@ -78,11 +78,88 @@ function format_date(?string $value, string $format = 'l j F Y'): string
     return $dt ? $dt->format($format) : '';
 }
 
+/** Label used everywhere an official detail is not known yet. */
+const TBA = 'To be announced';
+
+/** Venue name, or "Venue to be announced". */
+function venue_label(array $conf): string
+{
+    $name = trim((string) ($conf['lieu_nom'] ?? ''));
+    return $name !== '' ? $name : 'Venue ' . mb_strtolower(TBA);
+}
+
+function venue_is_known(array $conf): bool
+{
+    return trim((string) ($conf['lieu_nom'] ?? '')) !== '';
+}
+
+/**
+ * Calendar date (Y-m-d) of a conference day number, derived from the
+ * conference start date; null while the official dates are unknown.
+ */
+function day_date(int $jour, array $conf): ?string
+{
+    if (empty($conf['date_debut'])) {
+        return null;
+    }
+    $start = date_create(substr((string) $conf['date_debut'], 0, 10));
+    return $start ? $start->modify('+' . max(0, $jour - 1) . ' day')->format('Y-m-d') : null;
+}
+
+/** "Day 2 · Thursday 4 March 2027" or "Day 2 · Date to be announced". */
+function day_label(int $jour, array $conf, string $format = 'l j F Y'): string
+{
+    $date = day_date($jour, $conf);
+    return 'Day ' . $jour . ' · ' . ($date !== null ? format_date($date, $format) : 'Date ' . mb_strtolower(TBA));
+}
+
+/** Short version for compact lists: "Day 2 · Thu 4 Mar" or "Day 2". */
+function day_short(int $jour, array $conf): string
+{
+    $date = day_date($jour, $conf);
+    return 'Day ' . $jour . ($date !== null ? ' · ' . format_date($date, 'D j M') : '');
+}
+
+/**
+ * Keep programme.date_session in sync with the day numbers and the
+ * conference start date (NULL while the dates are unknown).
+ */
+function sync_session_dates(?PDO $pdo = null): void
+{
+    ($pdo ?? db())->exec(
+        'UPDATE programme p
+           JOIN conference_info c ON c.id = 1
+            SET p.date_session = IF(c.date_debut IS NULL, NULL,
+                                    DATE_ADD(DATE(c.date_debut), INTERVAL (p.jour - 1) DAY))'
+    );
+}
+
+/** Official social links configured by the organizers: label => URL. */
+function social_links(array $conf): array
+{
+    $links = [];
+    foreach (SOCIAL_NETWORKS as $column => $label) {
+        $value = trim((string) ($conf[$column] ?? ''));
+        if ($value !== '' && preg_match('#^https://#i', $value)) {
+            $links[$label] = $value;
+        }
+    }
+    return $links;
+}
+
+const SOCIAL_NETWORKS = [
+    'lien_linkedin'  => 'LinkedIn',
+    'lien_x'         => 'X',
+    'lien_youtube'   => 'YouTube',
+    'lien_facebook'  => 'Facebook',
+    'lien_instagram' => 'Instagram',
+];
+
 /** Human readable conference date range, or "Dates to be announced". */
 function conference_dates_label(array $conf): string
 {
     if (empty($conf['date_debut'])) {
-        return 'Dates to be announced';
+        return 'Dates ' . mb_strtolower(TBA);
     }
     $start = date_create($conf['date_debut']);
     $end   = !empty($conf['date_fin']) ? date_create($conf['date_fin']) : null;

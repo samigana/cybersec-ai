@@ -1,5 +1,5 @@
 -- =====================================================================
--- CyberSec 2027 — Conference Website
+-- CYBERSEC AI — Conference Website
 -- Database initialization script (MySQL / MariaDB, InnoDB, utf8mb4)
 --
 -- Run as an administrative MySQL user, e.g.:
@@ -7,6 +7,9 @@
 --
 -- The script is idempotent: it never drops tables or data.
 -- It does NOT create any organizer account: use setup/create_organizer.php.
+-- Optional demonstration content: database/demo_data.sql.
+-- Upgrading a database created by an older version of this file:
+--   database/migrations/001_cybersec_ai.sql
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS cybersec2027
@@ -33,6 +36,7 @@ CREATE TABLE IF NOT EXISTS organisateurs (
   photo             VARCHAR(255)      NULL,
   ordre_affichage   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   afficher_sur_site TINYINT(1)        NOT NULL DEFAULT 1,
+  est_demo          TINYINT(1)        NOT NULL DEFAULT 0,
   created_at        DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -52,6 +56,7 @@ CREATE TABLE IF NOT EXISTS organisateurs (
 CREATE TABLE IF NOT EXISTS conference_info (
   id            TINYINT UNSIGNED NOT NULL DEFAULT 1,
   titre         VARCHAR(200)     NOT NULL,
+  sous_titre    VARCHAR(200)     NOT NULL DEFAULT '',
   theme         VARCHAR(255)     NOT NULL,
   description   TEXT             NOT NULL,
   contexte      TEXT             NOT NULL,
@@ -65,6 +70,12 @@ CREATE TABLE IF NOT EXISTS conference_info (
   latitude      DECIMAL(9,6)     NULL,
   longitude     DECIMAL(9,6)     NULL,
   capacite_max  INT UNSIGNED     NOT NULL,
+  email_contact  VARCHAR(190)    NOT NULL DEFAULT '',
+  lien_linkedin  VARCHAR(255)    NOT NULL DEFAULT '',
+  lien_x         VARCHAR(255)    NOT NULL DEFAULT '',
+  lien_youtube   VARCHAR(255)    NOT NULL DEFAULT '',
+  lien_facebook  VARCHAR(255)    NOT NULL DEFAULT '',
+  lien_instagram VARCHAR(255)    NOT NULL DEFAULT '',
   updated_at    DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   CONSTRAINT chk_conf_single_row CHECK (id = 1),
@@ -82,9 +93,12 @@ CREATE TABLE IF NOT EXISTS intervenants (
   id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
   nom                VARCHAR(100) NOT NULL,
   prenom             VARCHAR(100) NOT NULL,
+  fonction           VARCHAR(150) NOT NULL DEFAULT '',
+  etablissement      VARCHAR(200) NOT NULL DEFAULT '',
   photo              VARCHAR(255) NULL,
   biographie         TEXT         NOT NULL,
   sujet_intervention VARCHAR(255) NOT NULL,
+  est_demo           TINYINT(1)   NOT NULL DEFAULT 0,
   created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -93,20 +107,28 @@ CREATE TABLE IF NOT EXISTS intervenants (
 
 -- ---------------------------------------------------------------------
 -- programme (sessions, §3.2)
+-- Sessions belong to a conference DAY NUMBER (jour = 1, 2, ...); the
+-- calendar date is derived from conference_info.date_debut and copied
+-- into date_session by the application (NULL while dates are unknown).
 -- Deleting a speaker keeps the session but unlinks the speaker.
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS programme (
   id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  date_session    DATE         NOT NULL,
+  jour            TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  date_session    DATE         NULL,
   heure_debut     TIME         NOT NULL,
   heure_fin       TIME         NULL,
   titre           VARCHAR(255) NOT NULL,
+  type_session    ENUM('keynote','talk','workshop','panel','break','other') NOT NULL DEFAULT 'talk',
+  description     TEXT         NULL,
   intervenant_id  INT UNSIGNED NULL,
   salle           VARCHAR(100) NOT NULL,
+  est_demo        TINYINT(1)   NOT NULL DEFAULT 0,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_programme_horaire (date_session, heure_debut),
+  KEY idx_programme_jour (jour, heure_debut),
   KEY idx_programme_intervenant (intervenant_id),
   CONSTRAINT fk_programme_intervenant
     FOREIGN KEY (intervenant_id) REFERENCES intervenants (id)
@@ -179,31 +201,35 @@ CREATE TABLE IF NOT EXISTS messages_contact (
   email      VARCHAR(190) NOT NULL,
   sujet      VARCHAR(200) NOT NULL,
   message    TEXT         NOT NULL,
+  lu         TINYINT(1)   NOT NULL DEFAULT 0,
   date_envoi DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_messages_date (date_envoi)
+  KEY idx_messages_date (date_envoi),
+  KEY idx_messages_lu (lu, date_envoi)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- Initial configuration: the single conference_info row.
--- All values are clearly marked PLACEHOLDERS, to be replaced from the
--- organizer area (Conference information). INSERT IGNORE keeps any
--- values already edited by organizers.
+-- Initial configuration: the single conference_info row (new identity).
+-- Dates, venue, address and coordinates are unknown: they stay empty and
+-- are displayed as "To be announced" until organizers set them.
+-- INSERT IGNORE keeps any values already edited by organizers.
 -- ---------------------------------------------------------------------
 INSERT IGNORE INTO conference_info
-  (id, titre, theme, description, contexte, objectifs, public_cible, thematiques,
-   date_debut, date_fin, lieu_nom, adresse, latitude, longitude, capacite_max)
+  (id, titre, sous_titre, theme, description, contexte, objectifs, public_cible, thematiques,
+   date_debut, date_fin, lieu_nom, adresse, latitude, longitude, capacite_max,
+   email_contact, lien_linkedin, lien_x, lien_youtube)
 VALUES
   (1,
-   'CyberSec 2027',
-   '[Placeholder] Conference theme — edit in the organizer area',
-   '[Placeholder] General description of the conference. Replace this text from the organizer area.',
-   '[Placeholder] Context of the conference. Replace this text from the organizer area.',
-   '[Placeholder] Scientific objective — one item per line\n[Placeholder] Educational objective — one item per line',
-   '[Placeholder] Target audience — one item per line',
-   '[Placeholder] Topic 1 — one item per line\n[Placeholder] Topic 2 — one item per line',
+   'CYBERSEC AI',
+   'Securing the Digital Future',
+   'Cybersecurity in the Age of Artificial Intelligence: Threats, Defense and Digital Trust',
+   'CYBERSEC AI is an international conference dedicated to the meeting point of cybersecurity and artificial intelligence. It brings together researchers, security practitioners, educators and students to examine how AI is reshaping both cyber attacks and cyber defense.\nOver keynotes, technical talks, hands-on workshops and panel discussions, participants explore AI-powered threats, machine-learning-based detection, ethical hacking, digital forensics, Zero Trust architectures and the conditions for lasting digital trust.',
+   'Artificial intelligence is now used on both sides of the security battle. Attackers automate reconnaissance, generate convincing phishing content and craft evasive malware, while defenders rely on machine learning to detect anomalies, triage alerts and respond faster than ever.\nThis shift raises urgent questions: how can organizations trust AI-driven systems, protect the data these systems learn from, and train the professionals who will secure them? CYBERSEC AI offers a space where academia and industry can share research results, field experience and best practices on these questions.',
+   'Present recent research on AI-driven attacks and AI-based defense mechanisms\nShare field experience from security operations, incident response and penetration testing\nAssess the reliability, robustness and ethics of machine learning in security\nTrain students and young professionals through hands-on workshops\nStrengthen collaboration between universities, research labs and industry\nPromote a culture of digital trust, privacy and responsible AI',
+   'Researchers and PhD students in cybersecurity and artificial intelligence\nSecurity professionals: SOC analysts, pentesters, architects, CISOs\nLecturers and educators in computer science and networks\nUndergraduate and master''s students in IT and data science\nData protection officers and digital trust specialists\nDecision makers interested in AI and security strategy',
+   'Artificial Intelligence in Cybersecurity\nAI-Powered Cyber Threats\nMachine Learning for Threat Detection\nEthical Hacking and Penetration Testing\nNetwork Security\nDigital Forensics and Incident Response\nZero Trust Architecture\nData Privacy and Digital Trust\nCloud Security\nFuture of Cyber Defense',
    NULL, NULL,
-   '[Placeholder] Venue name',
-   '[Placeholder] Full venue address',
+   '', '',
    NULL, NULL,
-   100);
+   100,
+   '', 'https://www.linkedin.com/', 'https://x.com/', 'https://www.youtube.com/');

@@ -35,7 +35,7 @@ ini_set('display_errors', config('app.debug') ? '1' : '0');
 ini_set('log_errors', '1');
 
 set_exception_handler(function (Throwable $e): void {
-    error_log('[CyberSec2027] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    error_log('[CYBERSEC AI] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     if (!headers_sent()) {
         http_response_code(500);
     }

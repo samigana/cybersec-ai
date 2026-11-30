@@ -122,18 +122,31 @@ require __DIR__ . '/includes/header.php';
 
         <aside class="contact-aside">
             <div class="aside-card">
-                <h2>Follow the conference</h2>
-                <p>News and announcements on our official accounts.</p>
-                <ul class="social-list">
-                    <?php foreach ((array) config('social', []) as $network => $link): ?>
-                        <li><a href="<?= e($link) ?>" target="_blank" rel="noopener noreferrer"><?= e($network) ?></a></li>
-                    <?php endforeach; ?>
+                <h2>Conference information</h2>
+                <ul class="contact-points">
+                    <li><span class="meta-label">Dates</span><span><?= e(conference_dates_label($conf)) ?></span></li>
+                    <li><span class="meta-label">Venue</span><a href="<?= e(url('lieu.php')) ?>"><?= e(venue_label($conf)) ?></a></li>
+                    <?php if ($conf['email_contact'] !== ''): ?>
+                        <li><span class="meta-label">E-mail</span><a href="mailto:<?= e($conf['email_contact']) ?>"><?= e($conf['email_contact']) ?></a></li>
+                    <?php endif; ?>
                 </ul>
             </div>
             <div class="aside-card">
+                <h2>Follow the conference</h2>
+                <p>News and announcements on our official accounts.</p>
+                <?php if ($socials = social_links($conf)): ?>
+                    <ul class="social-list">
+                        <?php foreach ($socials as $network => $link): ?>
+                            <li><a href="<?= e($link) ?>" target="_blank" rel="noopener noreferrer"><?= e($network) ?></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="aside-small">The official accounts will be announced soon.</p>
+                <?php endif; ?>
+            </div>
+            <div class="aside-card">
                 <h2>Before you write</h2>
-                <p>Fees, cancellation, access and catering are covered in the <a href="<?= e(url('faq.php')) ?>">FAQ</a>.</p>
-                <p>Venue and map: <a href="<?= e(url('lieu.php')) ?>"><?= e($conf['lieu_nom']) ?></a></p>
+                <p class="aside-small">Registration, fees, cancellation, certificates, access and catering are covered in the <a href="<?= e(url('faq.php')) ?>">FAQ</a>. To change or cancel a registration, please include your reference number.</p>
             </div>
         </aside>
     </div>
