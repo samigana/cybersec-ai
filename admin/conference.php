@@ -2,7 +2,10 @@
 /**
  * Edit the general conference information (§3.10): title, theme,
  * description, objectives, target audience, topics, dates, venue, address,
- * map coordinates and capacity. Changes appear immediately on the site.
+ * map coordinates and capacity — plus subtitle, public contact e-mail and
+ * official social media links. Changes appear immediately on the site.
+ * Unknown details (dates, venue, address) may stay empty: the public site
+ * then shows "To be announced".
  */
 declare(strict_types=1);
 require dirname(__DIR__) . '/includes/bootstrap.php';
@@ -13,6 +16,8 @@ $conf   = conference_info();
 $errors = [];
 $old    = [
     'titre'        => $conf['titre'],
+    'sous_titre'   => $conf['sous_titre'],
+    'email_contact'=> $conf['email_contact'],
     'theme'        => $conf['theme'],
     'description'  => $conf['description'],
     'contexte'     => $conf['contexte'],
@@ -27,19 +32,43 @@ $old    = [
     'longitude'    => $conf['longitude'] ?? '',
     'capacite_max' => (string) $conf['capacite_max'],
 ];
+foreach (SOCIAL_NETWORKS as $column => $label) {
+    $old[$column] = $conf[$column];
+}
 
 if (is_post()) {
     admin_require_post();
 
     $old['titre']        = admin_text('titre', 'Title', 3, 200, $errors);
     $old['theme']        = admin_text('theme', 'Theme', 3, 255, $errors);
+    $old['sous_titre']   = admin_text('sous_titre', 'Subtitle', 3, 200, $errors, false, false);
     $old['description']  = admin_text('description', 'Description', 10, 5000, $errors, true);
     $old['contexte']     = admin_text('contexte', 'Context', 10, 5000, $errors, true);
     $old['objectifs']    = admin_text('objectifs', 'Objectives', 3, 5000, $errors, true);
     $old['public_cible'] = admin_text('public_cible', 'Target audience', 3, 5000, $errors, true);
     $old['thematiques']  = admin_text('thematiques', 'Topics', 3, 5000, $errors, true);
-    $old['lieu_nom']     = admin_text('lieu_nom', 'Venue name', 2, 200, $errors);
-    $old['adresse']      = admin_text('adresse', 'Address', 5, 255, $errors, true);
+    $old['lieu_nom']     = admin_text('lieu_nom', 'Venue name', 2, 200, $errors, false, false);
+    $old['adresse']      = admin_text('adresse', 'Address', 5, 255, $errors, true, false);
+    if ($old['adresse'] !== '' && $old['lieu_nom'] === '' && !isset($errors['lieu_nom'])) {
+        $errors['lieu_nom'] = 'Enter the venue name together with its address.';
+    }
+
+    // Public contact e-mail (optional).
+    $old['email_contact'] = clean_text(post_string('email_contact'));
+    if ($old['email_contact'] !== '' && ($e = validate_email($old['email_contact'], 'Contact e-mail'))) {
+        $errors['email_contact'] = $e;
+    }
+
+    // Official social media links (optional, https only).
+    foreach (SOCIAL_NETWORKS as $column => $label) {
+        $old[$column] = trim(post_string($column));
+        if ($old[$column] === '') {
+            continue;
+        }
+        if (mb_strlen($old[$column]) > 255 || !filter_var($old[$column], FILTER_VALIDATE_URL) || !preg_match('#^https://#i', $old[$column])) {
+            $errors[$column] = $label . ': enter a full link starting with https://';
+        }
+    }
 
     // Dates (optional until known, but the end needs a start).
     $old['date_debut'] = post_string('date_debut');
@@ -88,15 +117,20 @@ if (is_post()) {
                     throw new CapacityFullException((string) $capacity['taken']);
                 }
                 $pdo->prepare(
-                    'UPDATE conference_info SET titre = ?, theme = ?, description = ?, contexte = ?, objectifs = ?,
+                    'UPDATE conference_info SET titre = ?, sous_titre = ?, theme = ?, description = ?, contexte = ?, objectifs = ?,
                             public_cible = ?, thematiques = ?, date_debut = ?, date_fin = ?, lieu_nom = ?, adresse = ?,
-                            latitude = ?, longitude = ?, capacite_max = ?
+                            latitude = ?, longitude = ?, capacite_max = ?, email_contact = ?,
+                            lien_linkedin = ?, lien_x = ?, lien_youtube = ?, lien_facebook = ?, lien_instagram = ?
                       WHERE id = 1'
                 )->execute([
-                    $old['titre'], $old['theme'], $old['description'], $old['contexte'], $old['objectifs'],
+                    $old['titre'], $old['sous_titre'], $old['theme'], $old['description'], $old['contexte'], $old['objectifs'],
                     $old['public_cible'], $old['thematiques'], $start, $end, $old['lieu_nom'], $old['adresse'],
                     $lat === null ? null : round($lat, 6), $lon === null ? null : round($lon, 6), $capacityValue,
+                    $old['email_contact'],
+                    $old['lien_linkedin'], $old['lien_x'], $old['lien_youtube'], $old['lien_facebook'], $old['lien_instagram'],
                 ]);
+                // Program days follow the (new) conference start date.
+                sync_session_dates($pdo);
                 // More places available: let the waiting list use them (bonus feature).
                 return $capacityValue > $capacity['capacity']
                     ? promote_waitlist($pdo) : [];
@@ -128,8 +162,9 @@ $err = static fn (string $k): string => $errors[$k] ?? '';
         <h2>General information</h2>
         <div class="form-row">
             <?= admin_field('text', 'titre', 'Title', ['value' => $old['titre'], 'error' => $err('titre'), 'required' => true, 'attrs' => 'maxlength="200" minlength="3" data-label="Title"']) ?>
-            <?= admin_field('text', 'theme', 'Theme', ['value' => $old['theme'], 'error' => $err('theme'), 'required' => true, 'attrs' => 'maxlength="255" minlength="3" data-label="Theme"']) ?>
+            <?= admin_field('text', 'sous_titre', 'Subtitle', ['value' => $old['sous_titre'], 'error' => $err('sous_titre'), 'hint' => 'Tagline shown under the title, e.g. “Securing the Digital Future”.', 'attrs' => 'maxlength="200"']) ?>
         </div>
+        <?= admin_field('text', 'theme', 'Official theme', ['value' => $old['theme'], 'error' => $err('theme'), 'required' => true, 'attrs' => 'maxlength="255" minlength="3" data-label="Theme"']) ?>
         <?= admin_field('textarea', 'description', 'General description', ['value' => $old['description'], 'error' => $err('description'), 'required' => true, 'rows' => 4, 'hint' => 'One paragraph per line.', 'attrs' => 'maxlength="5000" minlength="10" data-label="Description"']) ?>
         <?= admin_field('textarea', 'contexte', 'Context', ['value' => $old['contexte'], 'error' => $err('contexte'), 'required' => true, 'rows' => 4, 'hint' => 'One paragraph per line.', 'attrs' => 'maxlength="5000" minlength="10" data-label="Context"']) ?>
         <div class="form-row form-row-3">
@@ -151,14 +186,25 @@ $err = static fn (string $k): string => $errors[$k] ?? '';
     <section class="panel">
         <h2>Venue &amp; map</h2>
         <div class="form-row">
-            <?= admin_field('text', 'lieu_nom', 'Venue name', ['value' => $old['lieu_nom'], 'error' => $err('lieu_nom'), 'required' => true, 'attrs' => 'maxlength="200" minlength="2" data-label="Venue name"']) ?>
-            <?= admin_field('textarea', 'adresse', 'Full address', ['value' => $old['adresse'], 'error' => $err('adresse'), 'required' => true, 'rows' => 3, 'attrs' => 'maxlength="255" minlength="5" data-label="Address"']) ?>
+            <?= admin_field('text', 'lieu_nom', 'Venue name', ['value' => $old['lieu_nom'], 'error' => $err('lieu_nom'), 'hint' => 'Leave empty while unknown: the site shows “Venue to be announced”.', 'attrs' => 'maxlength="200" minlength="2" data-label="Venue name"']) ?>
+            <?= admin_field('textarea', 'adresse', 'Full address', ['value' => $old['adresse'], 'error' => $err('adresse'), 'rows' => 3, 'attrs' => 'maxlength="255" minlength="5" data-label="Address"']) ?>
         </div>
         <div class="form-row">
             <?= admin_field('text', 'latitude', 'Latitude', ['value' => (string) $old['latitude'], 'error' => $err('latitude'), 'hint' => 'Decimal degrees, e.g. 48.858370', 'attrs' => 'inputmode="decimal" maxlength="12"']) ?>
             <?= admin_field('text', 'longitude', 'Longitude', ['value' => (string) $old['longitude'], 'error' => $err('longitude'), 'hint' => 'Decimal degrees, e.g. 2.294481', 'attrs' => 'inputmode="decimal" maxlength="13"']) ?>
         </div>
         <p class="field-hint">Tip: on openstreetmap.org, right-click the venue and choose “Show address” to read its coordinates. Leave both empty to hide the map.</p>
+    </section>
+
+    <section class="panel">
+        <h2>Contact &amp; social media</h2>
+        <?= admin_field('email', 'email_contact', 'Public contact e-mail (optional)', ['value' => $old['email_contact'], 'error' => $err('email_contact'), 'hint' => 'Shown on the contact page, the FAQ and in the footer.', 'attrs' => 'maxlength="190"']) ?>
+        <div class="form-row">
+            <?php foreach (SOCIAL_NETWORKS as $column => $label): ?>
+                <?= admin_field('url', $column, $label, ['value' => (string) $old[$column], 'error' => $err($column), 'attrs' => 'maxlength="255" placeholder="https://"']) ?>
+            <?php endforeach; ?>
+        </div>
+        <p class="field-hint">Only filled links are shown on the site. Links must start with https://.</p>
     </section>
 
     <div class="form-actions sticky-actions">

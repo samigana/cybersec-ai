@@ -1,6 +1,13 @@
 <?php
 /**
- * Program management (§3.10): add, edit, delete sessions (day, time, title, speaker, room).
+ * Program management (§3.10): add, edit, delete sessions — day number,
+ * start/end time, title, format, description, speaker, room.
+ *
+ * Sessions are attached to a conference DAY NUMBER (Day 1, Day 2...); the
+ * calendar date is derived from the conference start date and kept in
+ * programme.date_session by sync_session_dates(). The program can thus be
+ * prepared before the official dates are known.
+ *
  * Deleting a session removes it from the registrants' selections; the
  * registrations themselves are kept.
  */
@@ -8,6 +15,8 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require APP_ROOT . '/includes/admin.php';
 $me = require_organizer();
+
+const MAX_DAYS = 14;
 
 $conf    = conference_info();
 $errors  = [];
@@ -32,17 +41,29 @@ foreach ($speakers as $sp) {
     $speakerOptions[(string) $sp['id']] = person_name($sp['prenom'], $sp['nom']);
 }
 
-// Conference date range (used to keep sessions within the event).
-$confStart = !empty($conf['date_debut']) ? substr($conf['date_debut'], 0, 10) : null;
-$confEnd   = !empty($conf['date_fin']) ? substr($conf['date_fin'], 0, 10) : $confStart;
+// Number of days of the conference, when its dates are known.
+$confDays = null;
+if (!empty($conf['date_debut'])) {
+    $s = date_create(substr($conf['date_debut'], 0, 10));
+    $e = date_create(substr((string) ($conf['date_fin'] ?: $conf['date_debut']), 0, 10));
+    $confDays = max(1, (int) $s->diff($e)->days + 1);
+}
+$maxDay = $confDays ?? MAX_DAYS;
+$dayOptions = [];
+for ($d = 1; $d <= $maxDay; $d++) {
+    $dayOptions[(string) $d] = day_label($d, $conf, 'D j M Y');
+}
 
 $old = [
-    'date_session'   => $editing['date_session'] ?? ($confStart ?? ''),
+    'jour'           => (string) ($editing['jour'] ?? '1'),
     'heure_debut'    => isset($editing['heure_debut']) ? substr($editing['heure_debut'], 0, 5) : '',
     'heure_fin'      => isset($editing['heure_fin']) ? substr((string) $editing['heure_fin'], 0, 5) : '',
     'titre'          => $editing['titre'] ?? '',
+    'type_session'   => $editing['type_session'] ?? 'talk',
+    'description'    => (string) ($editing['description'] ?? ''),
     'intervenant_id' => isset($editing['intervenant_id']) ? (string) $editing['intervenant_id'] : '',
     'salle'          => $editing['salle'] ?? '',
+    'est_demo'       => (string) ($editing['est_demo'] ?? '0'),
 ];
 
 if (is_post()) {
@@ -66,16 +87,22 @@ if (is_post()) {
         redirect('admin/programme.php');
     }
 
-    $old['titre'] = admin_text('titre', 'Title', 3, 255, $errors);
-    $old['salle'] = admin_text('salle', 'Room', 1, 100, $errors);
+    $old['titre']       = admin_text('titre', 'Title', 3, 255, $errors);
+    $old['salle']       = admin_text('salle', 'Room', 1, 100, $errors);
+    $old['description'] = admin_text('description', 'Description', 0, 2000, $errors, true, false);
 
-    $old['date_session'] = post_string('date_session');
-    $date = parse_date($old['date_session']);
-    if ($date === null) {
-        $errors['date_session'] = 'Enter a valid date.';
-    } elseif ($confStart !== null && ($date < $confStart || $date > $confEnd)) {
-        $errors['date_session'] = 'The session must take place during the conference ('
-            . format_date($confStart, 'j M Y') . ($confEnd !== $confStart ? ' – ' . format_date($confEnd, 'j M Y') : '') . ').';
+    $old['jour'] = post_string('jour');
+    $jour = filter_var($old['jour'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $maxDay]]);
+    if ($jour === false) {
+        $errors['jour'] = $confDays !== null
+            ? 'Choose a day between 1 and ' . $confDays . ' (the conference lasts ' . $confDays . ' day' . ($confDays > 1 ? 's' : '') . ').'
+            : 'Choose a valid day.';
+    }
+
+    $old['type_session'] = post_string('type_session');
+    if (!isset(SESSION_TYPES[$old['type_session']])) {
+        $errors['type_session'] = 'Choose a session format from the list.';
+        $old['type_session'] = 'talk';
     }
 
     $old['heure_debut'] = post_string('heure_debut');
@@ -94,25 +121,36 @@ if (is_post()) {
     $old['intervenant_id'] = post_string('intervenant_id');
     $speakerId = null;
     if ($old['intervenant_id'] !== '') {
-        if (!isset($speakerOptions[$old['intervenant_id']]) || !ctype_digit($old['intervenant_id'])) {
+        if (!ctype_digit($old['intervenant_id']) || !isset($speakerOptions[$old['intervenant_id']])) {
             $errors['intervenant_id'] = 'Select a speaker from the list.';
         } else {
             $speakerId = (int) $old['intervenant_id'];
         }
     }
+    $old['est_demo'] = post_string('est_demo') === '1' ? '1' : '0';
 
     if (!$errors) {
+        $description = $old['description'] !== '' ? $old['description'] : null;
         try {
+            $pdo = db();
+            $pdo->beginTransaction();
             if ($editing !== null) {
-                db()->prepare('UPDATE programme SET date_session = ?, heure_debut = ?, heure_fin = ?, titre = ?, intervenant_id = ?, salle = ? WHERE id = ?')
-                    ->execute([$date, $start, $end, $old['titre'], $speakerId, $old['salle'], $editing['id']]);
+                $pdo->prepare('UPDATE programme SET jour = ?, heure_debut = ?, heure_fin = ?, titre = ?, type_session = ?, description = ?,
+                                      intervenant_id = ?, salle = ?, est_demo = ? WHERE id = ?')
+                    ->execute([$jour, $start, $end, $old['titre'], $old['type_session'], $description, $speakerId, $old['salle'], (int) $old['est_demo'], $editing['id']]);
             } else {
-                db()->prepare('INSERT INTO programme (date_session, heure_debut, heure_fin, titre, intervenant_id, salle) VALUES (?, ?, ?, ?, ?, ?)')
-                    ->execute([$date, $start, $end, $old['titre'], $speakerId, $old['salle']]);
+                $pdo->prepare('INSERT INTO programme (jour, heure_debut, heure_fin, titre, type_session, description, intervenant_id, salle, est_demo)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                    ->execute([$jour, $start, $end, $old['titre'], $old['type_session'], $description, $speakerId, $old['salle'], (int) $old['est_demo']]);
             }
+            sync_session_dates($pdo);
+            $pdo->commit();
             flash('success', $editing !== null ? 'Session updated.' : 'Session added to the program.');
             redirect('admin/programme.php');
         } catch (PDOException $ex) {
+            if (db()->inTransaction()) {
+                db()->rollBack();
+            }
             if (($ex->errorInfo[1] ?? 0) === 1452) { // speaker deleted meanwhile
                 $errors['intervenant_id'] = 'This speaker no longer exists.';
             } else {
@@ -127,11 +165,11 @@ $sessions = db()->query(
             (SELECT COUNT(*) FROM inscription_sessions l WHERE l.session_id = p.id) AS registrants
        FROM programme p
        LEFT JOIN intervenants i ON i.id = p.intervenant_id
-      ORDER BY p.date_session, p.heure_debut, p.salle'
+      ORDER BY p.jour, p.heure_debut, p.salle'
 )->fetchAll();
 $byDay = [];
 foreach ($sessions as $s) {
-    $byDay[$s['date_session']][] = $s;
+    $byDay[(int) $s['jour']][] = $s;
 }
 
 $pageTitle = 'Program';
@@ -143,19 +181,28 @@ $err = static fn (string $k): string => $errors[$k] ?? '';
     <section class="panel">
         <div class="panel-head">
             <h2>Sessions (<?= count($sessions) ?>)</h2>
-            <?php if ($editing !== null): ?><a class="btn btn-outline btn-sm" href="<?= e(url('admin/programme.php')) ?>">+ Add a session</a><?php endif; ?>
+            <div class="section-actions">
+                <a class="btn btn-outline btn-sm" href="<?= e(url('programme.php')) ?>" target="_blank" rel="noopener">View public page ↗</a>
+                <?php if ($editing !== null): ?><a class="btn btn-outline btn-sm" href="<?= e(url('admin/programme.php')) ?>">+ Add a session</a><?php endif; ?>
+            </div>
         </div>
+        <?php if ($confDays === null): ?>
+            <p class="field-hint">Conference dates are not set yet: sessions are organized by day number and the public program shows “Date to be announced”.</p>
+        <?php endif; ?>
         <?php if (!$byDay): ?>
             <p class="empty-state">The program is empty. Add the first session with the form.</p>
         <?php else: ?>
-            <?php foreach ($byDay as $date => $list): ?>
-                <h3 class="day-heading"><?= e(format_date($date)) ?></h3>
+            <?php foreach ($byDay as $jour => $list): ?>
+                <h3 class="day-heading"><?= e(day_label((int) $jour, $conf)) ?><?= $confDays !== null && $jour > $confDays ? ' <span class="tag tag-warning">outside the conference dates</span>' : '' ?></h3>
                 <ul class="item-list">
                     <?php foreach ($list as $s): ?>
                         <li class="item<?= $editing !== null && (int) $editing['id'] === (int) $s['id'] ? ' is-current' : '' ?>">
                             <span class="item-time"><?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?></span>
                             <div class="item-body">
-                                <p class="item-title"><?= e($s['titre']) ?></p>
+                                <p class="item-title"><?= e($s['titre']) ?>
+                                    <span class="tag"><?= e(session_type_label($s['type_session'])) ?></span>
+                                    <?php if ((int) $s['est_demo'] === 1): ?><span class="tag tag-demo">Demo</span><?php endif; ?>
+                                </p>
                                 <p class="item-sub">
                                     <?= $s['intervenant_id'] !== null ? e(person_name($s['sp_prenom'], $s['sp_nom'])) : '<em>No speaker</em>' ?>
                                     · <?= e($s['salle']) ?> · <?= (int) $s['registrants'] ?> registrant(s)
@@ -184,16 +231,23 @@ $err = static fn (string $k): string => $errors[$k] ?? '';
             <input type="hidden" name="action" value="save">
             <?php if ($editing !== null): ?><input type="hidden" name="id" value="<?= (int) $editing['id'] ?>"><?php endif; ?>
             <?= admin_field('text', 'titre', 'Session title', ['value' => $old['titre'], 'error' => $err('titre'), 'required' => true, 'attrs' => 'maxlength="255" minlength="3" data-label="Title"']) ?>
-            <?= admin_field('date', 'date_session', 'Day', ['value' => $old['date_session'], 'error' => $err('date_session'), 'required' => true,
-                'attrs' => ($confStart ? 'min="' . e($confStart) . '" max="' . e((string) $confEnd) . '" ' : '') . 'data-label="Day"',
-                'hint' => $confStart ? 'Conference: ' . conference_dates_label($conf) : 'Set the conference dates to restrict this field.']) ?>
+            <div class="form-row">
+                <?= admin_field('select', 'jour', 'Day', ['value' => $old['jour'], 'error' => $err('jour'), 'required' => true, 'options' => $dayOptions,
+                    'hint' => $confDays !== null ? 'Conference: ' . conference_dates_label($conf) : 'Dates not set: the calendar date is filled in automatically later.']) ?>
+                <?= admin_field('select', 'type_session', 'Format', ['value' => $old['type_session'], 'error' => $err('type_session'), 'required' => true, 'options' => SESSION_TYPES,
+                    'hint' => 'Breaks are shown in the program but cannot be selected at registration.']) ?>
+            </div>
             <div class="form-row">
                 <?= admin_field('time', 'heure_debut', 'Start time', ['value' => $old['heure_debut'], 'error' => $err('heure_debut'), 'required' => true, 'attrs' => 'data-label="Start time"']) ?>
-                <?= admin_field('time', 'heure_fin', 'End time (optional)', ['value' => $old['heure_fin'], 'error' => $err('heure_fin')]) ?>
+                <?= admin_field('time', 'heure_fin', 'End time', ['value' => $old['heure_fin'], 'error' => $err('heure_fin')]) ?>
             </div>
-            <?= admin_field('select', 'intervenant_id', 'Speaker', ['value' => $old['intervenant_id'], 'error' => $err('intervenant_id'), 'options' => $speakerOptions,
-                'hint' => $speakers ? '' : 'No speakers yet: add them on the Speakers page.']) ?>
-            <?= admin_field('text', 'salle', 'Room', ['value' => $old['salle'], 'error' => $err('salle'), 'required' => true, 'attrs' => 'maxlength="100" data-label="Room"']) ?>
+            <?= admin_field('textarea', 'description', 'Short description', ['value' => $old['description'], 'error' => $err('description'), 'rows' => 3, 'hint' => 'Optional · up to 2,000 characters.', 'attrs' => 'maxlength="2000"']) ?>
+            <div class="form-row">
+                <?= admin_field('select', 'intervenant_id', 'Speaker', ['value' => $old['intervenant_id'], 'error' => $err('intervenant_id'), 'options' => $speakerOptions,
+                    'hint' => $speakers ? '' : 'No speakers yet: add them on the Speakers page.']) ?>
+                <?= admin_field('text', 'salle', 'Room', ['value' => $old['salle'], 'error' => $err('salle'), 'required' => true, 'attrs' => 'maxlength="100" data-label="Room"']) ?>
+            </div>
+            <label class="check"><input type="checkbox" name="est_demo" value="1"<?= $old['est_demo'] === '1' ? ' checked' : '' ?>> <span>Demonstration content <span class="label-note">(shows a “Demo” label on the public site — untick once the session is official)</span></span></label>
             <div class="form-actions">
                 <?php if ($editing !== null): ?><a class="btn btn-outline" href="<?= e(url('admin/programme.php')) ?>">Cancel</a><?php endif; ?>
                 <button type="submit" class="btn btn-primary"><?= $editing !== null ? 'Save changes' : 'Add session' ?></button>

@@ -1,154 +1,149 @@
-# CyberSec 2027 — Conference Website
+# CYBERSEC AI — Securing the Digital Future
 
-Mini-project (Web Development): a conference website with a public part that
-presents the conference and collects registrations, and a secure organizer area
-to manage the content and the registrants.
+**Official theme:** *Cybersecurity in the Age of Artificial Intelligence: Threats, Defense and Digital Trust.*
 
-**Technologies:** HTML, CSS, JavaScript, jQuery 3.7.1 (local copy), PHP 8 (PDO),
-SQL (MySQL / MariaDB), Git. No framework, no other dependency.
+Mini-project (Web Development): the website of an international cybersecurity
+conference, with a public part that presents the conference and collects
+registrations, and a secure organizer area to manage the content and the registrants.
+
+**Technologies:** HTML5, CSS3, JavaScript, jQuery 3.7.1 (local copy), PHP 8 (PDO),
+SQL (MySQL / MariaDB), Git. No framework, no other dependency, no external assets
+(all images are local SVG files).
 
 ---
 
 ## 1. Requirements
 
-- XAMPP (Apache + PHP ≥ 8.1 + MariaDB/MySQL). Developed and tested with
-  PHP 8.3 and MariaDB 10.11.
-- PHP extensions: `pdo_mysql`, `fileinfo`, `mbstring` (all enabled in XAMPP).
-- Apache must allow `.htaccess` files in `htdocs` (`AllowOverride All`, the XAMPP
-  default). **The `.htaccess` files protect the configuration, the setup script
-  and the uploaded certificates: do not disable them.**
+- XAMPP (Apache + PHP ≥ 8.1 + MariaDB ≥ 10.5). Developed and tested with PHP 8.3 and MariaDB 10.11.
+- PHP extensions: `pdo_mysql`, `fileinfo`, `mbstring` (enabled in XAMPP).
+- Apache must allow `.htaccess` files (`AllowOverride All`, the XAMPP default). **The
+  `.htaccess` files protect the configuration, the setup script and the uploaded
+  certificates: do not disable them.**
 
 ## 2. Installation (XAMPP on Windows)
 
-1. **Copy the project** to `C:\xampp\htdocs\CyberSec2027` (or clone the Git repository there).
-2. **Start Apache and MySQL** in the XAMPP Control Panel.
-3. **Create the database** (tables, relations, indexes and the initial conference row):
+1. **Start Apache and MySQL** in the XAMPP Control Panel.
+2. **Project folder:** `C:\xampp\htdocs\CyberSec2027` (the folder name only appears in the URL;
+   to change it, rename the folder and update `app.base_url` in `includes/config.php`).
+3. **Database** — run in a terminal (leave the password empty if `root` has none):
 
+   *New installation:*
    ```
    C:\xampp\mysql\bin\mysql.exe -u root -p < C:\xampp\htdocs\CyberSec2027\database\schema.sql
+   C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\demo_data.sql
    ```
-
-   (Leave the password empty if your `root` account has none.) Alternatively, use
-   phpMyAdmin → *Import* → `database/schema.sql`. The script is idempotent: running
-   it again never deletes data.
-
-4. **Create a dedicated MySQL account** for the application (least privilege:
-   no `DROP`, `CREATE` or `ALTER`). Choose your own strong password:
-
+   *Existing database from the previous version* (adds the new columns, keeps all data):
+   ```
+   C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\migrations\001_cybersec_ai.sql
+   C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\demo_data.sql
+   ```
+   All three scripts are idempotent and never delete data. `demo_data.sql` is optional.
+   (phpMyAdmin → *Import* works too.)
+4. **Dedicated MySQL account** (least privilege — no `DROP`/`CREATE`/`ALTER`):
    ```sql
    CREATE USER 'cybersec_app'@'localhost' IDENTIFIED BY 'choose-a-strong-password';
    CREATE USER 'cybersec_app'@'127.0.0.1' IDENTIFIED BY 'choose-a-strong-password';
    GRANT SELECT, INSERT, UPDATE, DELETE ON cybersec2027.* TO 'cybersec_app'@'localhost';
    GRANT SELECT, INSERT, UPDATE, DELETE ON cybersec2027.* TO 'cybersec_app'@'127.0.0.1';
    ```
-
-5. **Configure the application:** copy `includes/config.example.php` to
-   `includes/config.php` and set at least `db.pass`. Check `app.base_url`
-   (`/CyberSec2027` if the folder is `htdocs/CyberSec2027`) and `app.timezone`
-   (used by the countdown and the dates). `includes/config.php` is excluded from
-   Git and blocked from the web.
-
-6. **Create the first organizer account** (command line only; the password is
-   typed hidden and stored with `password_hash()`):
-
+5. **Configuration:** copy `includes/config.example.php` to `includes/config.php` and set
+   `db.pass`. `includes/config.php` is excluded from Git and blocked from the web.
+6. **Organizer account** (command line only; the password is typed hidden and stored with
+   `password_hash()`; ≥ 10 characters with letters and digits):
    ```
    C:\xampp\php\php.exe C:\xampp\htdocs\CyberSec2027\setup\create_organizer.php
    ```
-
-   Run the same command with an existing e-mail to reset that organizer's password.
-   Passwords need at least 10 characters with letters and digits.
-
+   Running it again with an existing e-mail resets that organizer's password.
 7. **Open the site:**
    - Public site: <http://localhost/CyberSec2027/>
-   - Organizer area: <http://localhost/CyberSec2027/admin/login.php>
-     (also linked in the footer of every page)
+   - Organizer area: <http://localhost/CyberSec2027/admin/login.php> (also linked in the footer)
 
-## 3. First steps for the organizers
+## 3. Content: official vs. demonstration
 
-The database starts with clearly marked **[Placeholder]** content. Replace it:
+No real dates, venue or speakers are invented.
 
-| What | Where |
-|---|---|
-| Title, theme, description, context, objectives, target audience, topics, dates, venue, address, map coordinates, capacity | Organizer area → **Conference** |
-| Organizing team (names, roles, institutions, photos) | Organizer area → **Organizing team** (login accounts are hidden from the site until you add a role and tick *Show on the public site*) |
-| Speakers | Organizer area → **Speakers** |
-| Program sessions | Organizer area → **Program** |
-| Gallery photos and captions (static files, as allowed by §3.6) | copy the photos to `assets/img/gallery/` and edit the list at the top of `galerie.php` |
-| Official social media links | `social` section of `includes/config.php` |
-| FAQ answers marked [Placeholder] (fees, refunds, transport, catering) and the full terms of use | `faq.php` and the *Terms of use* block in `inscription.php` |
+| Content | Until official information is known | Where to edit |
+|---|---|---|
+| Dates | “Dates to be announced”; the countdown starts once a start date is set | Organizer area → **Conference** |
+| Venue, address, map | “Venue to be announced” and a map placeholder; the interactive map and *Get directions* appear once coordinates are set | **Conference** |
+| Speakers | 8 **fictional** profiles labelled “Demo profile” | **Speakers** (untick *Demonstration profile*, or delete) |
+| Program | 2-day sample program labelled “Demo”, organized by **day number** (Day 1, Day 2) — calendar dates appear automatically once the conference dates are set | **Program** |
+| Organizing team | 5 fictional members labelled “Demo” | **Organizing team** |
+| Title, subtitle, theme, description, context, objectives, audience, topics, capacity, contact e-mail, social links | Final CYBERSEC AI identity | **Conference** |
+| FAQ, terms of use, gallery captions | Static text (dynamic values such as capacity, dates and venue are inserted automatically) | `faq.php`, `inscription.php`, `galerie.php` |
+
+A notice explains the demonstration content on the Program and Speakers pages and in the footer;
+it disappears automatically when no demonstration rows remain.
 
 ## 4. Features (mapping to the specification)
 
-### Public site (visitor)
+### Public site
 | § | Feature | File |
 |---|---|---|
-| 3.1 | Title, theme, dates, venue, description; dynamic countdown (days / hours / minutes); context, objectives, target audience, topics; organizing team | `index.php`, `assets/js/countdown.js` |
-| 3.2 | Program by day and time (title, speaker, room) | `programme.php` |
-| 3.3 | Speakers (photo, name, biography, talk topic) | `intervenants.php` |
-| 3.4 | Venue name, full address, OpenStreetMap map from the stored coordinates | `lieu.php` |
-| 3.5 | FAQ accordion (fees, cancellation, access, catering) | `faq.php`, `assets/js/accordion.js` |
-| 3.6 | Responsive photo grid with captions | `galerie.php` |
-| 3.7 | Contact form (validated) + social media links; messages saved in `messages_contact` | `contact.php` |
-| 3.8 | Registration form: all fields, category list, multiple session choice, certificate upload shown only for students, mandatory terms, HTML5 + jQuery validation, visual confirmation, remaining places | `inscription.php`, `assets/js/forms.js`, `assets/js/inscription.js` |
-| 3.9 | Server-side validation of every field, sanitizing, PDO prepared statements, e-mail check, certificate type/size check, dedicated folder, path only in DB | `includes/validation.php`, `includes/upload.php`, `includes/registration.php` |
+| 3.1 | Hero (title, subtitle, theme, dates, venue, *Register now* / *View program*), dynamic countdown, highlights, about, context, objectives, target audience, topics, formats, featured speakers, organizing team, call to action | `index.php`, `assets/js/countdown.js` |
+| 3.2 | Program by day and time: format, title, description, speaker (role, institution), room | `programme.php` |
+| 3.3 | Speakers: photo (or generated avatar), name, role, institution, biography, talk topic, sessions | `intervenants.php` |
+| 3.4 | Venue name, address, dates, OpenStreetMap interactive map, directions link | `lieu.php` |
+| 3.5 | FAQ accordion: registration, categories, fees, cancellation, certificates, access, catering, program, contact | `faq.php`, `assets/js/accordion.js` |
+| 3.6 | Responsive gallery with captions, category filter and accessible lightbox (keyboard, focus trap) | `galerie.php`, `assets/js/gallery.js` |
+| 3.7 | Contact form (HTML5 + jQuery + PHP validation, saved in DB) + configurable social links | `contact.php` |
+| 3.8 | Registration: all fields, category list, multiple session choice (breaks excluded), certificate upload shown only for students, mandatory terms, HTML5 + jQuery validation, confirmation with reference and status, remaining places | `inscription.php`, `assets/js/forms.js`, `assets/js/inscription.js` |
+| 3.9 | Server-side validation and sanitizing, PDO prepared statements, real file-type and size check, dedicated folder, path only in DB, duplicate e-mails refused | `includes/validation.php`, `includes/upload.php`, `includes/registration.php` |
 
-**Remaining places = maximum capacity − (confirmed + pending registrations).**
-Rejected (and, for the bonus, waiting-list and withdrawn) registrations do not count.
+**Remaining places = maximum capacity − (pending + confirmed registrations).** Rejected,
+waiting-list and withdrawn registrations do not count. When no place is left, nobody can take
+a place: new registrations go to the waiting list (bonus §3.11).
 
 ### Organizer area (§3.10)
 | Feature | File |
 |---|---|
-| Secure login (e-mail + password), logout | `admin/login.php`, `admin/logout.php` |
-| Statistics dashboard: total, confirmed, pending, rejected, remaining places, latest registrations | `admin/index.php` |
-| Edit the conference information (all fields of §3.10) | `admin/conference.php` |
-| Organizing team presentation (role, institution, photo) | `admin/equipe.php` |
-| Program: add / edit / delete sessions | `admin/programme.php` |
-| Speakers: add / edit / delete (name, photo, biography, topic) | `admin/intervenants.php` |
-| Registrations: list with search and filters, clear status badges, details, authorized edits, pending / confirmed / rejected, deletion | `admin/inscriptions.php`, `admin/inscription.php` |
-| Viewing a student's certificate (organizers only) | `admin/certificat.php` |
+| Secure login / logout | `admin/login.php`, `admin/logout.php` |
+| Dashboard: total, confirmed, pending, rejected, remaining places, waiting list, unread messages; charts (status, category, last 14 days, most requested sessions); latest registrations and messages | `admin/index.php` |
+| Conference information (title, subtitle, theme, description, context, objectives, audience, topics, dates, venue, address, coordinates, capacity, contact e-mail, social links) | `admin/conference.php` |
+| Organizing team (role, institution, photo, order, visibility, demo flag) | `admin/equipe.php` |
+| Program: add / edit / delete sessions (day, times, title, format, description, speaker, room, demo flag) | `admin/programme.php` |
+| Speakers: add / edit / delete (name, role, institution, photo, biography, topic, demo flag) | `admin/intervenants.php` |
+| Registrations: search, filters (status, category, session), details, authorized edits, confirm / reject / back to pending / withdrawn, delete, certificate viewing | `admin/inscriptions.php`, `admin/inscription.php`, `admin/certificat.php` |
 
 ### Bonus features (§3.11) — all implemented
-1. **Automatic waiting list with automatic promotion.** When the conference is
-   full, new registrations get the *Waiting list* status (ordered by arrival).
-   When a place is freed — participant *withdrawn* (organizer action), registration
-   rejected or deleted, or capacity increased — the next person in line is promoted
-   to *Pending* automatically, inside the same locked transaction, exactly one
-   person per free place. Positions are shown to the registrant and to organizers.
-2. **CSV export** of the registrants (`admin/export_csv.php`), following the active
-   search/filters; UTF-8 with BOM for Excel; protected against formula injection.
-3. **Contact messages** viewer (`admin/messages.php`).
+1. **Automatic waiting list with automatic promotion** (withdrawal, rejection, deletion or capacity increase frees a place → next in line becomes *Pending*, inside a locked transaction).
+2. **CSV export** of the registrants following the active filters (UTF-8 BOM, formula-injection safe) — `admin/export_csv.php`.
+3. **Contact messages**: list, unread/read filter, mark read/unread, mark all read, reply by e-mail, delete — `admin/messages.php`.
 
-## 5. Database (`database/schema.sql`)
+## 5. Database
 
 | Table | Content |
 |---|---|
 | `organisateurs` | Organizing team shown on the site; members with e-mail + password hash can log in |
-| `conference_info` | One row (id = 1): all general conference information and the capacity |
-| `intervenants` | Speakers |
-| `programme` | Sessions → `intervenants` (ON DELETE SET NULL: deleting a speaker keeps the session) |
-| `inscriptions` | Registrations; `statut` ∈ en_attente (pending), confirmee (confirmed), refusee (rejected), liste_attente (waiting list, bonus), desistee (withdrawn, bonus); `certificat_path` stores only the file path |
-| `inscription_sessions` | Registration ↔ session (many-to-many, ON DELETE CASCADE on both sides) |
-| `messages_contact` | Contact form messages |
+| `conference_info` | One row (id = 1): all conference information, capacity, contact e-mail, social links |
+| `intervenants` | Speakers (role, institution, photo, biography, topic, demo flag) |
+| `programme` | Sessions: day number, times, format, description, room, demo flag → `intervenants` (ON DELETE SET NULL) |
+| `inscriptions` | Registrations; `statut` ∈ en_attente, confirmee, refusee, liste_attente, desistee; certificate path only |
+| `inscription_sessions` | Registration ↔ session (many-to-many, ON DELETE CASCADE) |
+| `messages_contact` | Contact messages (with read flag) |
 
-Integrity is enforced in the database too: unique e-mails, foreign keys, and CHECK
-constraints (a student must have a certificate, terms accepted, coordinates in range,
-end after start, capacity > 0, single conference row).
-
-**Concurrency:** every operation that changes the number of occupied places runs in a
-transaction that first locks the `conference_info` row (`SELECT … FOR UPDATE`), so two
-simultaneous registrations can never take the same last place and a freed place is
-never given to two people.
+Integrity is enforced in the database: unique e-mails, foreign keys, indexes and CHECK constraints.
+Every capacity-changing operation locks the `conference_info` row (`SELECT … FOR UPDATE`).
 
 ## 6. Security measures
 
-- **SQL injection:** PDO with real prepared statements everywhere (emulation disabled), strict SQL mode, least-privilege DB account.
-- **XSS:** free text is sanitized on input (tags and control characters removed) and every output is escaped with `htmlspecialchars` (`e()`); Content-Security-Policy without inline scripts.
-- **CSRF:** token on every form (public and organizer), checked with `hash_equals`; organizer actions are POST-only.
-- **Uploads:** real type detected from the content (`finfo` + PDF signature / image parsing), size limits (certificates 5 MB, photos 2 MB), random file names, no PHP execution in upload folders, certificates not web-accessible (served only to logged-in organizers).
-- **Authentication:** `password_hash()` / `password_verify()`, session ID regenerated at login, idle timeout (30 min), session bound to the browser, login throttling (5 failures → 5 min lockout), generic error messages, `HttpOnly` + `SameSite=Lax` cookies, strict session mode, no caching of organizer pages.
-- **Configuration:** credentials outside Git, errors logged but never displayed, `.htaccess` blocks `includes/`, `database/`, `setup/`, hidden files (`.git`) and documents.
+- **SQL injection:** PDO real prepared statements, strict SQL mode, least-privilege DB account.
+- **XSS:** free text sanitized on input, every output escaped with `htmlspecialchars` (`e()`); Content-Security-Policy without inline scripts or styles.
+- **CSRF:** token on every form, checked with `hash_equals`; organizer actions are POST-only.
+- **Uploads:** real type detected from content, size limits (certificates 5 MB, photos 2 MB), random names, no PHP execution in upload folders, certificates served only to logged-in organizers.
+- **Authentication:** `password_hash()` / `password_verify()`, session ID regeneration, 30-min idle timeout, login throttling, `HttpOnly` + `SameSite=Lax` cookies, strict session mode.
+- **Configuration:** credentials outside Git and blocked from the web; errors logged, never displayed.
 
-## 7. Project structure
+## 7. Testing guide
+
+1. **Home** — hero, “Dates/Venue to be announced”, highlights, topics, featured speakers, team.
+2. **Program / Speakers** — sessions grouped by Day 1 / Day 2, demo labels, links between speakers and sessions.
+3. **Registration** — choose *Student*: the certificate field appears; submit a PDF → confirmation with *Pending* badge; the remaining places decrease by 1. Try the same e-mail again → refused. Try a non-PDF renamed `.pdf` → refused.
+4. **Contact** — send a message → success; it appears under *Messages* (unread) in the organizer area.
+5. **Organizer area** — log in; check the dashboard numbers and charts; confirm / reject / return to pending a registration and watch the remaining places; export CSV; edit a speaker and a session; set conference dates → the countdown appears and the program shows calendar dates; set coordinates → the map appears.
+6. **Capacity** — set the capacity to the number of places taken → new registrations join the waiting list; increase it → the first person on the waiting list is promoted automatically.
+
+## 8. Project structure
 
 ```
 index.php, programme.php, intervenants.php, lieu.php, faq.php,
@@ -156,22 +151,20 @@ galerie.php, contact.php, inscription.php     public pages
 admin/                                         organizer area
 includes/                                      configuration, PDO, security, validation,
                                                uploads, registrations/capacity, auth, layouts
-assets/css/  style.css (public), admin.css     stylesheets
-assets/js/   main, countdown, accordion, forms, inscription, admin + vendor/jQuery
-assets/img/gallery/                            static gallery photos
+assets/css/  style.css (public), admin.css     stylesheets (dark navy / cyan design system)
+assets/js/   main, countdown, accordion, forms, inscription, gallery, admin + vendor/jQuery
+assets/img/                                    logo, hero, map placeholder, gallery (SVG)
 uploads/certificats/                           student certificates (no web access)
 uploads/photos/                                speaker / team photos (no script execution)
 database/schema.sql                            database creation script
+database/migrations/001_cybersec_ai.sql        upgrade of an existing database
+database/demo_data.sql                         optional demonstration content
 setup/create_organizer.php                     organizer account creation (CLI only)
 ```
 
-## 8. Known limitations
+## 9. Known limitations
 
-- Placeholder content (conference details, FAQ answers, terms of use, gallery photos,
-  social links) must be replaced with the real information — see section 3.
-- No e-mails are sent (not required); organizers contact participants directly
-  (reply links are provided). Promoted waiting-list registrants are not notified automatically.
-- Withdrawal is recorded by an organizer (e.g. after a participant's message); there is no participant account.
-- Login throttling is per browser session.
+- No e-mails are sent; organizers reply through the provided `mailto:` links. Promoted waiting-list registrants are not notified automatically.
+- Withdrawal is recorded by an organizer (after a participant's message); there is no participant account.
 - Students must select their certificate again if the form is re-displayed with errors (browsers cannot keep file inputs).
-- The site is served over HTTP locally; in production, enable HTTPS (session cookies then become `Secure` automatically).
+- Served over HTTP locally; in production enable HTTPS (cookies then become `Secure` automatically).

@@ -1,6 +1,7 @@
 <?php
 /**
- * Speakers management (§3.10): add, edit, delete (name, photo, biography, talk topic).
+ * Speakers management (§3.10): add, edit, delete (name, role, institution,
+ * photo, biography, talk topic, demonstration flag).
  * Deleting a speaker keeps their sessions in the program (speaker unlinked).
  */
 declare(strict_types=1);
@@ -27,6 +28,9 @@ if ($editId !== null && ($editing = find_speaker($editId)) === null) {
 $old = [
     'nom'                => $editing['nom'] ?? '',
     'prenom'             => $editing['prenom'] ?? '',
+    'fonction'           => $editing['fonction'] ?? '',
+    'etablissement'      => $editing['etablissement'] ?? '',
+    'est_demo'           => (string) ($editing['est_demo'] ?? '0'),
     'sujet_intervention' => $editing['sujet_intervention'] ?? '',
     'biographie'         => $editing['biographie'] ?? '',
 ];
@@ -56,6 +60,9 @@ if (is_post()) {
     $old['nom']                = admin_text('nom', 'Last name', 2, 100, $errors);
     $old['prenom']             = admin_text('prenom', 'First name', 2, 100, $errors);
     $old['sujet_intervention'] = admin_text('sujet_intervention', 'Talk topic', 3, 255, $errors);
+    $old['fonction']           = admin_text('fonction', 'Professional role', 2, 150, $errors, false, false);
+    $old['etablissement']      = admin_text('etablissement', 'Institution', 2, 200, $errors, false, false);
+    $old['est_demo']           = post_string('est_demo') === '1' ? '1' : '0';
     $old['biographie']         = admin_text('biographie', 'Biography', 10, 3000, $errors, true);
     if (!isset($errors['nom']) && ($e = validate_person_name($old['nom'], 'Last name'))) {
         $errors['nom'] = $e;
@@ -71,11 +78,15 @@ if (is_post()) {
         $newPhoto = $photo !== null ? upload_store($photo, 'uploads/photos') : ($removePhoto ? null : $currentPhoto);
         try {
             if ($editing !== null) {
-                db()->prepare('UPDATE intervenants SET nom = ?, prenom = ?, photo = ?, biographie = ?, sujet_intervention = ? WHERE id = ?')
-                    ->execute([$old['nom'], $old['prenom'], $newPhoto, $old['biographie'], $old['sujet_intervention'], $editing['id']]);
+                db()->prepare('UPDATE intervenants SET nom = ?, prenom = ?, fonction = ?, etablissement = ?, photo = ?, biographie = ?,
+                                      sujet_intervention = ?, est_demo = ? WHERE id = ?')
+                    ->execute([$old['nom'], $old['prenom'], $old['fonction'], $old['etablissement'], $newPhoto, $old['biographie'],
+                               $old['sujet_intervention'], (int) $old['est_demo'], $editing['id']]);
             } else {
-                db()->prepare('INSERT INTO intervenants (nom, prenom, photo, biographie, sujet_intervention) VALUES (?, ?, ?, ?, ?)')
-                    ->execute([$old['nom'], $old['prenom'], $newPhoto, $old['biographie'], $old['sujet_intervention']]);
+                db()->prepare('INSERT INTO intervenants (nom, prenom, fonction, etablissement, photo, biographie, sujet_intervention, est_demo)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+                    ->execute([$old['nom'], $old['prenom'], $old['fonction'], $old['etablissement'], $newPhoto, $old['biographie'],
+                               $old['sujet_intervention'], (int) $old['est_demo']]);
             }
         } catch (Throwable $ex) {
             if ($newPhoto !== $currentPhoto) {
@@ -120,7 +131,8 @@ $currentPhotoUrl = $editing !== null ? photo_url($editing['photo']) : null;
                             <span class="item-avatar item-initials" aria-hidden="true"><?= e(initials($sp['prenom'], $sp['nom'])) ?></span>
                         <?php endif; ?>
                         <div class="item-body">
-                            <p class="item-title"><?= e($name) ?></p>
+                            <p class="item-title"><?= e($name) ?><?php if ((int) $sp['est_demo'] === 1): ?> <span class="tag tag-demo">Demo</span><?php endif; ?></p>
+                            <?php if ($rl = role_line($sp['fonction'], $sp['etablissement'])): ?><p class="item-sub"><?= e($rl) ?></p><?php endif; ?>
                             <p class="item-sub"><?= e($sp['sujet_intervention']) ?> · <?= (int) $sp['sessions'] ?> session(s)</p>
                         </div>
                         <div class="item-actions">
@@ -148,6 +160,10 @@ $currentPhotoUrl = $editing !== null ? photo_url($editing['photo']) : null;
                 <?= admin_field('text', 'prenom', 'First name', ['value' => $old['prenom'], 'error' => $err('prenom'), 'required' => true, 'attrs' => 'maxlength="100" minlength="2" data-label="First name" data-rule="name"']) ?>
                 <?= admin_field('text', 'nom', 'Last name', ['value' => $old['nom'], 'error' => $err('nom'), 'required' => true, 'attrs' => 'maxlength="100" minlength="2" data-label="Last name" data-rule="name"']) ?>
             </div>
+            <div class="form-row">
+                <?= admin_field('text', 'fonction', 'Professional role', ['value' => $old['fonction'], 'error' => $err('fonction'), 'hint' => 'e.g. Professor, Security Architect', 'attrs' => 'maxlength="150"']) ?>
+                <?= admin_field('text', 'etablissement', 'Institution / organization', ['value' => $old['etablissement'], 'error' => $err('etablissement'), 'attrs' => 'maxlength="200"']) ?>
+            </div>
             <?= admin_field('text', 'sujet_intervention', 'Talk topic', ['value' => $old['sujet_intervention'], 'error' => $err('sujet_intervention'), 'required' => true, 'attrs' => 'maxlength="255" minlength="3" data-label="Talk topic"']) ?>
             <?= admin_field('textarea', 'biographie', 'Short biography', ['value' => $old['biographie'], 'error' => $err('biographie'), 'required' => true, 'rows' => 6, 'hint' => '10 to 3,000 characters. One paragraph per line.', 'attrs' => 'maxlength="3000" minlength="10" data-label="Biography"']) ?>
             <div class="photo-field">
@@ -159,6 +175,7 @@ $currentPhotoUrl = $editing !== null ? photo_url($editing['photo']) : null;
                     <?php endif; ?>
                 </div>
             </div>
+            <label class="check"><input type="checkbox" name="est_demo" value="1"<?= $old['est_demo'] === '1' ? ' checked' : '' ?>> <span>Demonstration profile <span class="label-note">(shows a “Demo profile” label — untick for a confirmed speaker)</span></span></label>
             <div class="form-actions">
                 <?php if ($editing !== null): ?><a class="btn btn-outline" href="<?= e(url('admin/intervenants.php')) ?>">Cancel</a><?php endif; ?>
                 <button type="submit" class="btn btn-primary"><?= $editing !== null ? 'Save changes' : 'Add speaker' ?></button>

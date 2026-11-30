@@ -17,9 +17,8 @@ $adminNav = [
     'programme'  => ['admin/programme.php',    'Program'],
     'intervenants' => ['admin/intervenants.php', 'Speakers'],
 ];
-if (is_file(APP_ROOT . '/admin/messages.php')) {
-    $adminNav['messages'] = ['admin/messages.php', 'Messages'];
-}
+$adminNav['messages'] = ['admin/messages.php', 'Messages'];
+$unreadMessages = (int) db()->query('SELECT COUNT(*) FROM messages_contact WHERE lu = 0')->fetchColumn();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -28,6 +27,7 @@ if (is_file(APP_ROOT . '/admin/messages.php')) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($pageTitle) ?> · Organizer area · <?= e($conf['titre']) ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?= e(asset('img/logo-mark.svg')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
 </head>
@@ -38,12 +38,12 @@ if (is_file(APP_ROOT . '/admin/messages.php')) {
     <aside class="admin-sidebar" id="admin-sidebar">
         <a class="brand admin-brand" href="<?= e(url('admin/index.php')) ?>">
             <span class="brand-mark" aria-hidden="true"></span>
-            <span class="brand-name"><?= e($conf['titre']) ?><small>Organizer area</small></span>
+            <span class="brand-text"><span class="brand-name"><?= brand_html($conf['titre']) ?></span><small>Organizer area</small></span>
         </a>
         <nav aria-label="Organizer navigation">
             <ul class="admin-nav">
                 <?php foreach ($adminNav as $key => [$href, $label]): ?>
-                    <li><a href="<?= e(url($href)) ?>"<?= $key === $activeNav ? ' aria-current="page"' : '' ?>><?= e($label) ?></a></li>
+                    <li><a href="<?= e(url($href)) ?>"<?= $key === $activeNav ? ' aria-current="page"' : '' ?>><span><?= e($label) ?></span><?php if ($key === 'messages' && $unreadMessages > 0): ?><span class="nav-count" title="Unread messages"><?= $unreadMessages ?><span class="visually-hidden"> unread</span></span><?php endif; ?></a></li>
                 <?php endforeach; ?>
             </ul>
         </nav>

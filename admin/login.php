@@ -54,7 +54,7 @@ $flashes = take_flashes();
     <div class="login-card">
         <a class="brand login-brand" href="<?= e(url('index.php')) ?>">
             <span class="brand-mark" aria-hidden="true"></span>
-            <span class="brand-name"><?= e($conf['titre']) ?></span>
+            <span class="brand-text"><span class="brand-name"><?= brand_html($conf['titre']) ?></span><span class="brand-tagline">Organizer area</span></span>
         </a>
         <h1>Organizer login</h1>
         <p class="login-intro">Sign in to manage the conference and its registrations.</p>

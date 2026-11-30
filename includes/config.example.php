@@ -34,8 +34,8 @@ return [
         'max_photo_bytes'       => 2 * 1024 * 1024, // 2 MB
     ],
 
-    // Official social media links of the conference (§3.7).
-    // [Placeholder] Replace with the real accounts.
+    // Not used any more: social links are now edited in the organizer area
+    // (Conference page) and stored in conference_info. Kept for compatibility.
     'social' => [
         'LinkedIn'  => 'https://www.linkedin.com/',
         'X'         => 'https://x.com/',

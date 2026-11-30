@@ -429,7 +429,7 @@ a:hover { color: #fff; }
 
 /* ---------- Home: about & content ---------- */
 .about-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 3rem 4.5rem; align-items: center; }
-.about-media { position: relative; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--c-line); box-shadow: var(--shadow); }
+.about-media { margin: 0; position: relative; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--c-line); box-shadow: var(--shadow); }
 .about-media img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .about-media figcaption {
     position: absolute; left: 1rem; bottom: 1rem; right: 1rem; padding: .6rem .9rem; border-radius: var(--radius-sm);
@@ -933,3 +933,4 @@ body.has-lightbox { overflow: hidden; }
 
 @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c-accent); box-shadow: 0 0 10px var(--c-accent); animation: pulse-dot 2s ease-in-out infinite; }
+.gallery-note { margin-top: 1.25rem; }

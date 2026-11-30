@@ -87,7 +87,8 @@ $old = [
     'sessions'     => array_map(static fn ($s) => (int) $s['id'], $reg['sessions']),
 ];
 
-$days = get_sessions_by_day();
+$conf = conference_info();
+$days = get_sessions_by_day(true);
 $allSessionIds = [];
 foreach ($days as $list) {
     foreach ($list as $s) {
@@ -219,7 +220,7 @@ $confirmMessages = [
                     <?php else: ?>
                         <ul class="plain-list">
                             <?php foreach ($reg['sessions'] as $s): ?>
-                                <li><?= e(format_date($s['date_session'], 'D j M')) ?> · <?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?> — <?= e($s['titre']) ?> <span class="cell-muted">(<?= e($s['salle']) ?>)</span></li>
+                                <li><?= e(day_short((int) $s['jour'], $conf)) ?> · <?= e(time_range($s['heure_debut'], $s['heure_fin'])) ?> — <?= e($s['titre']) ?> <span class="cell-muted">(<?= e($s['salle']) ?>)</span></li>
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
@@ -253,8 +254,8 @@ $confirmMessages = [
                     <?php if (!$days): ?>
                         <p class="cell-muted">The program is empty.</p>
                     <?php endif; ?>
-                    <?php foreach ($days as $date => $list): ?>
-                        <p class="session-pick-date"><?= e(format_date($date)) ?></p>
+                    <?php foreach ($days as $jour => $list): ?>
+                        <p class="session-pick-date"><?= e(day_label((int) $jour, $conf)) ?></p>
                         <ul class="session-pick-list compact">
                             <?php foreach ($list as $s): $sid = (int) $s['id']; $checked = in_array($sid, $old['sessions'], true); ?>
                                 <li><label class="session-pick<?= $checked ? ' is-checked' : '' ?>">

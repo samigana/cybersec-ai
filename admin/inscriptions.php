@@ -45,10 +45,11 @@ $rows = $listStmt->fetchAll();
 // Waiting-list positions (registration order).
 $positions = waitlist_positions();
 
-$sessionsList = db()->query('SELECT id, date_session, heure_debut, titre FROM programme ORDER BY date_session, heure_debut')->fetchAll();
+$sessionsList = db()->query("SELECT id, jour, heure_debut, titre FROM programme WHERE type_session <> 'break' ORDER BY jour, heure_debut")->fetchAll();
+$confInfo = conference_info();
 $sessionOptions = ['' => 'All sessions'];
 foreach ($sessionsList as $s) {
-    $sessionOptions[(string) $s['id']] = format_date($s['date_session'], 'D j M') . ' ' . substr($s['heure_debut'], 0, 5) . ' — ' . mb_strimwidth($s['titre'], 0, 50, '…');
+    $sessionOptions[(string) $s['id']] = day_short((int) $s['jour'], $confInfo) . ' ' . substr($s['heure_debut'], 0, 5) . ' — ' . mb_strimwidth($s['titre'], 0, 50, '…');
 }
 
 $stats    = registration_stats();

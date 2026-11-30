@@ -32,6 +32,7 @@ $old = [
     'etablissement'     => $editing['etablissement'] ?? '',
     'ordre_affichage'   => (string) ($editing['ordre_affichage'] ?? '0'),
     'afficher_sur_site' => (string) ($editing['afficher_sur_site'] ?? '1'),
+    'est_demo'          => (string) ($editing['est_demo'] ?? '0'),
 ];
 
 if (is_post()) {
@@ -83,6 +84,7 @@ if (is_post()) {
         $errors['ordre_affichage'] = 'Display order must be a whole number between 0 and 999.';
     }
     $old['afficher_sur_site'] = post_string('afficher_sur_site') === '1' ? '1' : '0';
+    $old['est_demo']          = post_string('est_demo') === '1' ? '1' : '0';
     $removePhoto = post_string('remove_photo') === '1';
     $photo = admin_inspect_photo('photo', $errors);
 
@@ -93,15 +95,15 @@ if (is_post()) {
             if ($editing !== null) {
                 db()->prepare(
                     'UPDATE organisateurs SET nom = ?, prenom = ?, fonction = ?, etablissement = ?, photo = ?,
-                            ordre_affichage = ?, afficher_sur_site = ? WHERE id = ?'
+                            ordre_affichage = ?, afficher_sur_site = ?, est_demo = ? WHERE id = ?'
                 )->execute([$old['nom'], $old['prenom'], $old['fonction'], $old['etablissement'], $newPhoto,
-                            $order, (int) $old['afficher_sur_site'], $editing['id']]);
+                            $order, (int) $old['afficher_sur_site'], (int) $old['est_demo'], $editing['id']]);
             } else {
                 db()->prepare(
-                    'INSERT INTO organisateurs (nom, prenom, fonction, etablissement, photo, ordre_affichage, afficher_sur_site)
-                     VALUES (?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO organisateurs (nom, prenom, fonction, etablissement, photo, ordre_affichage, afficher_sur_site, est_demo)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
                 )->execute([$old['nom'], $old['prenom'], $old['fonction'], $old['etablissement'], $newPhoto,
-                            $order, (int) $old['afficher_sur_site']]);
+                            $order, (int) $old['afficher_sur_site'], (int) $old['est_demo']]);
             }
         } catch (Throwable $ex) {
             if ($newPhoto !== $currentPhoto) {
@@ -118,7 +120,7 @@ if (is_post()) {
 }
 
 $members = db()->query(
-    'SELECT id, nom, prenom, fonction, etablissement, photo, ordre_affichage, afficher_sur_site, password_hash IS NOT NULL AS has_account
+    'SELECT id, nom, prenom, fonction, etablissement, photo, ordre_affichage, afficher_sur_site, est_demo, password_hash IS NOT NULL AS has_account
        FROM organisateurs ORDER BY ordre_affichage, nom, prenom'
 )->fetchAll();
 
@@ -149,6 +151,7 @@ $currentPhotoUrl = $editing !== null ? photo_url($editing['photo']) : null;
                             <p class="item-title"><?= e(person_name($m['prenom'], $m['nom'])) ?>
                                 <?php if ($m['has_account']): ?><span class="tag">Login account</span><?php endif; ?>
                                 <?php if (!$m['afficher_sur_site']): ?><span class="tag tag-muted">Hidden</span><?php endif; ?>
+                                <?php if ((int) $m['est_demo'] === 1): ?><span class="tag tag-demo">Demo</span><?php endif; ?>
                             </p>
                             <p class="item-sub"><?= e($m['fonction'] !== '' ? $m['fonction'] : '— role not set —') ?><?= $m['etablissement'] !== '' ? ' · ' . e($m['etablissement']) : '' ?></p>
                         </div>
@@ -197,6 +200,7 @@ $currentPhotoUrl = $editing !== null ? photo_url($editing['photo']) : null;
                     <label class="check"><input type="checkbox" name="afficher_sur_site" value="1"<?= $old['afficher_sur_site'] === '1' ? ' checked' : '' ?>> <span>Show on the public site</span></label>
                 </div>
             </div>
+            <label class="check"><input type="checkbox" name="est_demo" value="1"<?= $old['est_demo'] === '1' ? ' checked' : '' ?>> <span>Demonstration profile <span class="label-note">(shows a “Demo” label on the public site)</span></span></label>
             <div class="form-actions">
                 <?php if ($editing !== null): ?><a class="btn btn-outline" href="<?= e(url('admin/equipe.php')) ?>">Cancel</a><?php endif; ?>
                 <button type="submit" class="btn btn-primary"><?= $editing !== null ? 'Save changes' : 'Add member' ?></button>

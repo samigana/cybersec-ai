@@ -28,19 +28,20 @@ $rows = $stmt->fetchAll();
 
 // Sessions of every exported registration, in program order.
 $sessionsByReg = [];
+$confInfo = conference_info();
 if ($rows) {
     $ids = array_column($rows, 'id');
     $in = implode(',', array_fill(0, count($ids), '?'));
     $s = db()->prepare(
-        "SELECT l.inscription_id, p.date_session, p.heure_debut, p.titre
+        "SELECT l.inscription_id, p.jour, p.heure_debut, p.titre
            FROM inscription_sessions l JOIN programme p ON p.id = l.session_id
           WHERE l.inscription_id IN ($in)
-          ORDER BY p.date_session, p.heure_debut"
+          ORDER BY p.jour, p.heure_debut"
     );
     $s->execute($ids);
     foreach ($s->fetchAll() as $row) {
         $sessionsByReg[(int) $row['inscription_id']][] =
-            format_date($row['date_session'], 'Y-m-d') . ' ' . substr($row['heure_debut'], 0, 5) . ' ' . $row['titre'];
+            day_short((int) $row['jour'], $confInfo) . ' ' . substr($row['heure_debut'], 0, 5) . ' ' . $row['titre'];
     }
 }
 $positions = waitlist_positions();
@@ -55,7 +56,7 @@ function csv_cell($value): string
     return $value;
 }
 
-$filename = 'registrations-' . date('Y-m-d-His') . '.csv';
+$filename = 'cybersec-ai-registrations-' . date('Y-m-d-His') . '.csv';
 header('Content-Type: text/csv; charset=UTF-8');
 header('Content-Disposition: attachment; filename="' . $filename . '"');
 header('Cache-Control: no-store, private');
