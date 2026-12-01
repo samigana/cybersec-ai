@@ -36,6 +36,7 @@ SQL (MySQL / MariaDB), Git. No framework, no other dependency, no external asset
    ```
    C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\migrations\001_cybersec_ai.sql
    C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\migrations\002_participant_accounts.sql
+   C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\migrations\003_event_details.sql
    C:\xampp\mysql\bin\mysql.exe -u root -p cybersec2027 < C:\xampp\htdocs\CyberSec2027\database\demo_data.sql
    ```
    All three scripts are idempotent and never delete data. `demo_data.sql` is optional.
@@ -61,15 +62,15 @@ SQL (MySQL / MariaDB), Git. No framework, no other dependency, no external asset
 
 ## 3. Content: official vs. demonstration
 
-No real dates, venue or speakers are invented.
+No dates, venue or speakers are invented: the dates, venue and organizing team are official (migration 003); speakers and program are still demo content.
 
 | Content | Until official information is known | Where to edit |
 |---|---|---|
-| Dates | “Dates to be announced”; the countdown starts once a start date is set | Organizer area → **Conference** |
-| Venue, address, map | “Venue to be announced” and a map placeholder; the interactive map and *Get directions* appear once coordinates are set | **Conference** |
+| Dates | **Official:** 6–7 December 2026 (Day 1 from 08:30, Day 2 until 16:30); the countdown targets the start | Organizer area → **Conference** |
+| Venue, address, map | **Official:** Université Constantine 2 – Abdelhamid Mehri, Nouvelle ville Ali Mendjeli, BP 67A, 25016 Constantine; map at 36.245614, 6.568909 | **Conference** |
 | Speakers | 8 **fictional** profiles labelled “Demo profile” | **Speakers** (untick *Demonstration profile*, or delete) |
 | Program | 2-day sample program labelled “Demo”, organized by **day number** (Day 1, Day 2) — calendar dates appear automatically once the conference dates are set | **Program** |
-| Organizing team | 5 fictional members labelled “Demo” | **Organizing team** |
+| Organizing team | **Official:** Sami GANA, Youcef KAABI, Ayoub AOUMAR | **Organizing team** |
 | Title, subtitle, theme, description, context, objectives, audience, topics, capacity, contact e-mail, social links | Final CYBERSEC AI identity | **Conference** |
 | FAQ, terms of use, gallery captions | Static text (dynamic values such as capacity, dates and venue are inserted automatically) | `faq.php`, `inscription.php`, `galerie.php` |
 
@@ -173,6 +174,7 @@ uploads/photos/                                speaker / team photos (no script 
 database/schema.sql                            database creation script
 database/migrations/001_cybersec_ai.sql        upgrade of an existing database
 database/migrations/002_participant_accounts.sql  adds participant account passwords
+database/migrations/003_event_details.sql      official dates, venue, map and organizing team
 database/demo_data.sql                         optional demonstration content
 setup/create_organizer.php                     organizer account creation (CLI only)
 setup/set_participant_password.php             participant account password (CLI only)
