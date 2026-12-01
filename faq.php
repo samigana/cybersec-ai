@@ -64,10 +64,12 @@ $faq = [
     ]],
     'access' => ['Access', [
         ['q' => 'Where does the conference take place?',
-         'a' => ['Venue: ' . venue_label($conf) . '. Dates: ' . conference_dates_label($conf) . '. As soon as they are confirmed, the full address and an interactive map are available on the venue page.'],
+         'a' => ['Venue: ' . venue_label($conf) . '. Dates: ' . conference_dates_label($conf) . (venue_is_known($conf) ? '. The full address and an interactive map are on the venue page.' : '. As soon as they are confirmed, the full address and an interactive map are available on the venue page.')],
          'link' => ['lieu.php', 'See the venue page']],
         ['q' => 'How can I get to the venue?',
-         'a' => ['Public transport, parking and directions will be detailed on the venue page once the venue is announced. A “Get directions” link opens a route planner directly to the venue.']],
+         'a' => [venue_is_known($conf)
+                 ? 'The venue page shows the location on an interactive map. Its “Get directions” link opens a route planner directly to the venue.'
+                 : 'Public transport, parking and directions will be detailed on the venue page once the venue is announced. A “Get directions” link opens a route planner directly to the venue.']],
         ['q' => 'Is the venue accessible to people with reduced mobility?',
          'a' => ['Please tell the organizers about any accessibility needs through the contact page, so that suitable arrangements can be planned.']],
         ['q' => 'What do I need to bring on the day?',
